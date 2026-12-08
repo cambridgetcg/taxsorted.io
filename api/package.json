@@ -30,11 +30,11 @@
     "manage:api-key": "tsx scripts/manage-api-key.ts"
   },
   "dependencies": {
-    "@hono/node-server": "^2.0.11",
+    "@hono/node-server": "^2.1.11",
     "@hono/zod-openapi": "1.4.0",
     "@simplewebauthn/server": "13.3.2",
     "@taxsorted/engine": "*",
-    "hono": "4.13.7",
+    "hono": "^4.13.24",
     "openid-client": "6.8.7",
     "postgres": "^3.4.5",
     "tsx": "^4.19.0",
