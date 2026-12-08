@@ -68,6 +68,7 @@ itsa.get("/:id/status", async (c) => {
     const data = await hmrcRequest<ItsaStatusResponse>({
       entityId: entity.id,
       rail: "itsa",
+      taxpayerId: entity.nino,
       path: `/individuals/person/itsa-status/${entity.nino}/${taxYear}`,
       accept: ACCEPT_ITSA_STATUS,
       fraud: fraudHeaders(c),
@@ -100,6 +101,7 @@ itsa.get("/:id/obligations", async (c) => {
     const data = await hmrcRequest<ObligationsResponse>({
       entityId: entity.id,
       rail: "itsa",
+      taxpayerId: entity.nino,
       path: `/obligations/details/${entity.nino}/income-and-expenditure`,
       accept: ACCEPT_OBLIGATIONS,
       fraud: fraudHeaders(c),
@@ -163,6 +165,7 @@ itsa.post("/:id/calculation", async (c) => {
     const data = await hmrcRequest<{ calculationId?: string }>({
       entityId: entity.id,
       rail: "itsa",
+      taxpayerId: entity.nino,
       method: "POST",
       path: `/individuals/calculations/${entity.nino}/self-assessment/${taxYear}/trigger/in-year`,
       accept: ACCEPT_CALCULATIONS,
@@ -220,6 +223,7 @@ itsa.get("/:id/calculation/:calcId", async (c) => {
     const data = await hmrcRequest<CalculationResponse>({
       entityId: entity.id,
       rail: "itsa",
+      taxpayerId: entity.nino,
       path: `/individuals/calculations/${entity.nino}/self-assessment/${taxYear}/${calcId}`,
       accept: ACCEPT_CALCULATIONS,
       fraud: fraudHeaders(c),
