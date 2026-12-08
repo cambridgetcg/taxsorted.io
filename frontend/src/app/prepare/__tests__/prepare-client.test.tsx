@@ -1079,4 +1079,36 @@ describe("guided return preparation", () => {
     expect(screen.queryByText(/private diagnostic/)).not.toBeInTheDocument();
     expect(io.update).not.toHaveBeenCalled();
   });
+
+  it("shows bounded P45 follow-up checks, contextual Books links and handover choices without saving", async () => {
+    render(<PrepareClient />);
+    await start();
+    answer("Employment", "Yes");
+    answer("Trading or freelance work", "Yes");
+    answer("Property income", "No");
+    fireEvent.click(screen.getByRole("button", { name: "Continue to evidence" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add an employment" }));
+    const card = within(screen.getByRole("region", { name: "Employment 1" }));
+    fireEvent.change(card.getByLabelText("Document type"), { target: { value: "P45" } });
+    expect(card.getByText(/What to check on your P45/i)).toBeInTheDocument();
+    expect(card.getByText(/Keep Part 1A for your records/i)).toBeInTheDocument();
+    expect(card.queryByRole("button", { name: /Mark employment 1 reviewed/i })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Step 3 Review" }));
+    const related = screen.getByRole("region", { name: "Continue in related TaxSorted tools" });
+    expect(within(related).getByRole("link", { name: /Open sole-trader Books/i })).toHaveAttribute(
+      "href",
+      "/books/workspace?activity=self-employment",
+    );
+    expect(within(related).queryByRole("link", { name: /Open UK property Books/i })).not.toBeInTheDocument();
+    expect(within(related).getByRole("link", { name: /Open Tax Position Passport/i })).toHaveAttribute(
+      "href",
+      "/passport",
+    );
+    const disclosure = screen.getByText("Which copy or handover do you need?").closest("details");
+    expect(disclosure).not.toHaveAttribute("open");
+    fireEvent.click(screen.getByText("Which copy or handover do you need?"));
+    expect(screen.getByText(/Encrypted workspace backup/i)).toBeVisible();
+    expect(io.update).not.toHaveBeenCalled();
+  });
 });

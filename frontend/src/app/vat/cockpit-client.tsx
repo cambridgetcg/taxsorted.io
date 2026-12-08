@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Plug, RefreshCw } from "lucide-react";
@@ -32,10 +32,18 @@ export default function CockpitClient() {
   const [apiDown, setApiDown] = useState(false);
 
   useEffect(() => {
+    let active = true;
     api
       .railStatus()
-      .then(setRail)
-      .catch(() => setApiDown(true));
+      .then((next) => {
+        if (active) setRail(next);
+      })
+      .catch(() => {
+        if (active) setApiDown(true);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   return (
@@ -95,7 +103,11 @@ export default function CockpitClient() {
       )}
 
       {entityId ? (
-        <EntityCockpit entityId={entityId} railConfigured={Boolean(rail?.configured)} />
+        <EntityCockpit
+          key={entityId}
+          entityId={entityId}
+          railConfigured={Boolean(rail?.configured)}
+        />
       ) : (
         <EntityPicker />
       )}
@@ -113,10 +125,18 @@ function EntityPicker() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    let active = true;
     api
       .listEntities()
-      .then((r) => setEntities(r.entities))
-      .catch(() => setEntities([]));
+      .then((r) => {
+        if (active) setEntities(r.entities);
+      })
+      .catch(() => {
+        if (active) setEntities([]);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const create = async () => {
@@ -159,7 +179,7 @@ function EntityPicker() {
                 <li key={e.id}>
                   <Link
                     href={`/vat/?e=${e.id}`}
-                    className="flex items-center justify-between rounded-lg border border-line p-3 hover:bg-gray-50"
+                    className="flex items-center justify-between rounded-lg border border-line p-3 hover:bg-paper"
                   >
                     <span>
                       <span className="font-medium text-ink">{e.name}</span>{" "}
@@ -210,7 +230,11 @@ function EntityPicker() {
               Nine digits. You can add it later — it&apos;s needed before connecting to HMRC.
             </p>
           </div>
-          {error && <p className="text-base text-red-600">{error}</p>}
+          {error && (
+            <p role="alert" className="text-base font-medium text-warm">
+              {error}
+            </p>
+          )}
           <Button onClick={create} disabled={saving || !name.trim()}>
             {saving ? "Saving…" : "Add to my list"}
           </Button>
@@ -236,60 +260,74 @@ function EntityCockpit({
   const [vrnDraft, setVrnDraft] = useState("");
   const [vrnError, setVrnError] = useState<string | null>(null);
   const [vrnSaving, setVrnSaving] = useState(false);
+  const [disconnectNotice, setDisconnectNotice] = useState<string | null>(null);
+  const [disconnecting, setDisconnecting] = useState(false);
+  const loadGenRef = useRef(0);
 
-  const applyEntity = useCallback(async (nextEntity: ApiEntity) => {
-    setEntity(nextEntity);
-    api.submissions(entityId).then((r) => setSubmissions(r.submissions)).catch(() => {});
-    if (nextEntity.connections.vat) {
-      setObligationsError(null);
-      try {
-        const data = await api.obligations(entityId);
-        setObligations(data.obligations ?? []);
-      } catch (e) {
-        setObligations([]);
-        setObligationsError(
-          e instanceof ApiError
-            ? e.message
-            : "Could not reach HMRC just now — press Refresh in a moment."
-        );
+  const applyEntity = useCallback(
+    async (nextEntity: ApiEntity, gen: number) => {
+      if (loadGenRef.current !== gen) return;
+      setEntity(nextEntity);
+      setNotFound(false);
+
+      void api
+        .submissions(entityId)
+        .then((r) => {
+          if (loadGenRef.current === gen) setSubmissions(r.submissions);
+        })
+        .catch(() => {});
+
+      if (nextEntity.connections.vat) {
+        setObligationsError(null);
+        try {
+          const data = await api.obligations(entityId);
+          if (loadGenRef.current === gen) {
+            setObligations(data.obligations ?? []);
+          }
+        } catch (e) {
+          if (loadGenRef.current === gen) {
+            setObligations([]);
+            setObligationsError(
+              e instanceof ApiError
+                ? e.message
+                : "Could not reach HMRC just now — press Refresh in a moment.",
+            );
+          }
+        }
+      } else {
+        setObligations(null);
+        setObligationsError(null);
       }
-    } else {
-      setObligations(null);
-      setObligationsError(null);
-    }
-  }, [entityId]);
+    },
+    [entityId],
+  );
 
-  const load = useCallback(async () => {
+  const refresh = useCallback(async () => {
+    const gen = ++loadGenRef.current;
+    setRefreshing(true);
     try {
       const { entity: nextEntity } = await api.getEntity(entityId);
-      await applyEntity(nextEntity);
+      await applyEntity(nextEntity, gen);
     } catch {
-      setNotFound(true);
+      if (loadGenRef.current === gen) setNotFound(true);
+    } finally {
+      if (loadGenRef.current === gen) setRefreshing(false);
     }
   }, [applyEntity, entityId]);
 
-  const refresh = useCallback(async () => {
-    setRefreshing(true);
-    try {
-      await load();
-    } finally {
-      setRefreshing(false);
-    }
-  }, [load]);
-
   useEffect(() => {
-    let cancelled = false;
+    const genRef = loadGenRef;
+    const gen = ++genRef.current;
     api
       .getEntity(entityId)
       .then(({ entity: nextEntity }) => {
-        if (!cancelled) void applyEntity(nextEntity);
+        if (genRef.current === gen) void applyEntity(nextEntity, gen);
       })
       .catch(() => {
-        if (!cancelled) setNotFound(true);
+        if (genRef.current === gen) setNotFound(true);
       });
-
     return () => {
-      cancelled = true;
+      genRef.current += 1;
     };
   }, [applyEntity, entityId]);
 
@@ -311,7 +349,7 @@ function EntityCockpit({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-4">
         <div>
           <h2 className="text-xl font-semibold text-ink">{entity.name}</h2>
           <p className="text-base text-ink-soft">
@@ -322,7 +360,10 @@ function EntityCockpit({
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={refresh} disabled={refreshing}>
-            <RefreshCw aria-hidden="true" className={`mr-2 h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+            <RefreshCw
+              aria-hidden="true"
+              className={`mr-2 h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
+            />
             Refresh
           </Button>
           <Button variant="ghost" size="sm" asChild>
@@ -331,11 +372,18 @@ function EntityCockpit({
         </div>
       </div>
 
+      {disconnectNotice && (
+        <Alert role="status" className="border-warm/50 bg-warm/5 text-ink">
+          <AlertTitle className="text-ink">HMRC disconnect note</AlertTitle>
+          <AlertDescription className="text-ink-soft">{disconnectNotice}</AlertDescription>
+        </Alert>
+      )}
+
       {!entity.connections.vat ? (
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Plug className="h-5 w-5 text-accent" />
+              <Plug aria-hidden="true" className="h-5 w-5 text-accent" />
               Connect to HMRC
             </CardTitle>
             <CardDescription>
@@ -367,7 +415,7 @@ function EntityCockpit({
                         await refresh();
                       } catch (e) {
                         setVrnError(
-                          e instanceof ApiError ? e.message : "Could not save — try again."
+                          e instanceof ApiError ? e.message : "Could not save — try again.",
                         );
                       } finally {
                         setVrnSaving(false);
@@ -377,7 +425,11 @@ function EntityCockpit({
                     {vrnSaving ? "Saving…" : "Save"}
                   </Button>
                 </div>
-                {vrnError && <p className="text-base text-red-600">{vrnError}</p>}
+                {vrnError && (
+                  <p role="alert" className="text-base font-medium text-warm">
+                    {vrnError}
+                  </p>
+                )}
               </div>
             ) : railConfigured ? (
               <Button asChild>
@@ -409,13 +461,34 @@ function EntityCockpit({
             Done with this connection?{" "}
             <button
               type="button"
-              className="underline hover:text-ink"
+              className="underline hover:text-ink disabled:opacity-50"
+              disabled={disconnecting}
               onClick={async () => {
-                await api.disconnect(entity.id, "vat").catch(() => {});
-                await refresh();
+                setDisconnecting(true);
+                setDisconnectNotice(null);
+                try {
+                  const res = (await api.disconnect(entity.id, "vat")) as {
+                    disconnected?: boolean;
+                    revocation?: string;
+                  };
+                  if (res?.revocation === "uncertain") {
+                    setDisconnectNotice(
+                      "TaxSorted removed your local VAT connection, but HMRC's revocation could not be confirmed. Check authorised software in your HMRC account.",
+                    );
+                  }
+                } catch (e) {
+                  setDisconnectNotice(
+                    e instanceof ApiError
+                      ? e.message
+                      : "Disconnect could not be confirmed. Refresh to check connection status.",
+                  );
+                } finally {
+                  setDisconnecting(false);
+                  await refresh();
+                }
               }}
             >
-              Disconnect from HMRC
+              {disconnecting ? "Disconnecting…" : "Disconnect from HMRC"}
             </button>{" "}
             — we revoke our access and delete the keys.
           </p>
