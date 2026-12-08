@@ -64,7 +64,7 @@ create index api_credit_ledger_workspace_idx
 
 create table api_usage_monthly (
   workspace_id uuid not null references api_workspaces(id) on delete cascade,
-  period_ym char(7) not null check (period_ym ~ '^\d{4}-\d{2}$'),
+  period_ym text not null check (period_ym ~ '^[0-9]{4}-[0-9]{2}$'),
   mode text not null check (mode in ('test', 'live')),
   scope text not null,
   billable_calls integer not null default 0 check (billable_calls >= 0),

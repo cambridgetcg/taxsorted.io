@@ -74,6 +74,6 @@ This addendum authorises building Slices 1–3; **live Stripe checkout must rema
 
 1. **PG-02 source-freshness automation live:** Paid compute endpoints carry current admitted sources (renewed 2026-12-08 through 2027-01-12 in [source-review-2026-12-08.md](../research/uk/tax-expert/source-review-2026-12-08.md)) and 14-day pre-expiry CI alerting (`scripts/check-source-freshness.mjs`, `.github/workflows/source-freshness.yml`).
 2. **Self-service lifecycle & key audit trail:** Workspace creation, key rotation/revocation, hard spend caps and `api_key_audit_events` implemented and tested (Slice 1).
-3. **B2B API Terms & UK GDPR DPA published:** Explicit liability cap, advisory scope, caller matter-file retention duty (as documented in [API.md](API.md#L636-L639)), UK GDPR Data Processing Addendum and subprocessor list (Fly.io, Cloudflare, Stripe) published before live paid onboarding (Slice 3).
+3. **B2B API Terms & UK GDPR DPA published:** Pre-launch review drafts are in [API-TERMS.md](API-TERMS.md) and [API-DPA.md](API-DPA.md); counsel review, Mindicraft Limited registration fields and subprocessor transfer verification (Fly.io, Cloudflare, Stripe) must be completed before live paid onboarding (see [STRIPE-LAUNCH-CHECKLIST.md](STRIPE-LAUNCH-CHECKLIST.md)).
 4. **Mindicraft Limited Stripe account, ICO registration & HMRC CT activation** configured and verified on test transactions first.
 5. **G1 naming clearance** completed or explicitly reaffirmed by Yu for commercial API trade.

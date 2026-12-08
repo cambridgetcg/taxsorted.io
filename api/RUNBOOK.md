@@ -439,10 +439,9 @@ The wake must place the tax-expert slice under `taskSlices`, never `datasetSlice
 `frameworkSlices`, and the why-graph slice under `frameworkSlices`. Its `whyGraph` resource must
 repeat the public read-only boundary, derived-not-canonical status and first-adopter wire path.
 Its assessment descriptor must preserve `POST`, `WorkspaceKey`,
-`tax-expert:assess`, credentialed-design-partner availability, financial-fact sensitivity,
+`tax-expert:assess`, self-service sandbox-and-paid availability, financial-fact sensitivity,
 workspace identification, no application fact/answer storage, no training, no filing or external
-submission, server-to-server use and undeclared idempotency. It must not imply public self-service
-key provisioning or browser bearer support. The canonical wake and
+submission, server-to-server use and undeclared idempotency. It must not imply browser bearer support. The canonical wake and
 the JSON-negotiated root must have identical bodies and ETags; a browser-shaped root request must
 remain `404`. The wake access statement covers only its four doorway representations: no account,
 authentication, session, cookie or write. Secured task access is declared separately. The external GitHub correction
@@ -1834,3 +1833,30 @@ strings so Postgres `bigint` values are never rounded by JavaScript.
 To stop a local proof immediately, end the API process. To exercise a configured
 stop, restart it with either emergency-stop variable above and verify that sync
 POSTs return `503` without advancing a manifest or checkpoint.
+
+## Developer API self-service workspaces & Stripe billing
+
+Migration `011_api_billing_and_usage.sql` adds workspace plan/credit/spend-cap
+columns to `api_workspaces` plus `api_workspace_members`,
+`stripe_webhook_events`, `api_credit_ledger`, `api_usage_monthly` and
+`api_key_audit_events`. It is additive and leaves consumer `users` PII-free.
+
+- **Self-service Developer Console (`/v1/developer/*`):** Enabled by default
+  for passkey-authenticated browser sessions (`userId` required; recovery-code
+  sessions return `403 recovery_session_insufficient`). New workspaces start on
+  the free `sandbox` plan (`50 live + 250 test` calls/month) and mint one
+  `ts_test_` and one `ts_live_` key shown once. Disable new workspace/key
+  issuance without affecting existing keys or revocation by setting
+  `DEVELOPER_SELF_SERVICE_KEYS_ENABLED=false`.
+- **Stripe billing (`/v1/developer/workspaces/:id/checkout`, `.../billing-portal`,
+  and `POST /v1/webhooks/stripe`):** Fail-closed (`503 billing_not_configured`)
+  until `DEVELOPER_BILLING_STRIPE_ENABLED=true`, `STRIPE_SECRET_KEY`, and
+  `STRIPE_WEBHOOK_SECRET` are all set and
+  `DEVELOPER_BILLING_STRIPE_EMERGENCY_STOP` is not active.
+- **Incident stop:** Set `DEVELOPER_BILLING_STRIPE_EMERGENCY_STOP=true` in Fly
+  secrets to halt Checkout, Portal and webhook writes immediately while keeping
+  all active workspace API keys serving deterministic compute calls.
+- **Launch & rehearsal procedure:** Follow
+  [docs/STRIPE-LAUNCH-CHECKLIST.md](../docs/STRIPE-LAUNCH-CHECKLIST.md),
+  [docs/API-TERMS.md](../docs/API-TERMS.md), and
+  [docs/API-DPA.md](../docs/API-DPA.md) before turning on live Stripe keys.
