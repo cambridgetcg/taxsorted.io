@@ -99,6 +99,7 @@ describe("UK tax expert API", () => {
     expect(response.headers.get("set-cookie")).toBeNull();
     expect(response.headers.get("cache-control")).toMatch(/max-age=300/);
     expect(response.headers.get("link")).toContain("/openapi/tax-expert-uk.json");
+    expect(response.headers.get("link")).toContain("/v1/agent/tools");
     expect(browserSessionCalls()).toBe(0);
     expect(query).not.toHaveBeenCalled();
     const body = await response.json();
@@ -588,6 +589,16 @@ describe("UK tax expert API", () => {
     expect(await response.json()).toMatchObject({
       issues: expect.arrayContaining([
         expect.objectContaining({ path: "income.lastRelevantActivityCessationDate" }),
+      ]),
+      nextActions: expect.arrayContaining([
+        expect.objectContaining({
+          method: "GET",
+          href: "/openapi/tax-expert-uk.json",
+        }),
+        expect.objectContaining({
+          method: "GET",
+          href: "/v1/agent/tools",
+        }),
       ]),
     });
   });

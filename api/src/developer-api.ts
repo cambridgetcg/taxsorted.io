@@ -56,6 +56,13 @@ import {
 } from "./release-discovery-contract.js";
 import { ukTaxExpertRoutes } from "./routes/tax-expert.js";
 import {
+  AgentToolsCatalogSchema,
+  BothWorldsJourneySchema,
+  agentToolsPath,
+  llmsTxtPath,
+  wellKnownLlmsTxtPath,
+} from "./routes/agent-tools.js";
+import {
   WhyGraphAdoptersSchema,
   WhyGraphFrameworkSchema,
   WhyGraphJsonSchemaDocumentSchema,
@@ -193,7 +200,10 @@ const publicAgentPaths = new Set([
   "/",
   "/agent.txt",
   "/.well-known/agent.txt",
+  llmsTxtPath,
+  wellKnownLlmsTxtPath,
   "/v1/wake",
+  agentToolsPath,
   "/v1/health",
   "/v1/uk/tax-expert",
   "/v1/uk/tax-expert/tax-position-passport/schema",
@@ -1168,7 +1178,37 @@ export const AgentWakeSchema = z
       manifests: z.object({
         primary: z.string(),
         wellKnownMirror: z.string(),
+        llmsTxt: z.string().optional(),
+        wellKnownLlmsTxt: z.string().optional(),
+        humanGuide: z.string().url().optional(),
       }),
+      agentTools: z
+        .object({
+          href: z.literal(agentToolsPath),
+          schema: z.literal("taxsorted.agent-tools/1"),
+          humanGuide: z.string().url(),
+          annotationVocabulary: z.literal("mcp-annotations-compatible"),
+          access: z.object({
+            methods: z.tuple([
+              z.literal("GET"),
+              z.literal("HEAD"),
+              z.literal("OPTIONS"),
+            ]),
+            authentication: z.literal("none"),
+            account: z.literal("none"),
+            session: z.literal("none"),
+            cookies: z.literal("none"),
+            writes: z.literal("none"),
+            cors: z.literal("*"),
+          }),
+          boundaries: z.object({
+            storesInputFacts: z.literal(false),
+            usedForTraining: z.literal(false),
+            filesWithHmrc: z.literal(false),
+            linkedTaskAccessDeclaredPerTool: z.literal(true),
+          }),
+        })
+        .optional(),
       charityAccountability: z.object({
         framework: z.string(),
         schema: z.string(),
@@ -1283,6 +1323,14 @@ export const AgentWakeSchema = z
             "caller-operated-loopback-agent-data-node",
           ),
           guide: z.string().url(),
+          guideAccess: z
+            .object({
+              accountRequired: z.literal(true),
+              repositoryAccessRequired: z.literal(true),
+              visibility: z.literal("repository-collaborators"),
+              directHttpsApiPublic: z.literal(true),
+            })
+            .optional(),
           defaultEffect: z.literal("dry-run-verification-only"),
           writeEffect: z.string(),
           hostedAgentToolWrite: z.literal(false),
@@ -1322,6 +1370,14 @@ export const AgentWakeSchema = z
           sdk: z.literal("@agenttool/sdk"),
           version: z.literal("0.16.3"),
           guide: z.string().url(),
+          guideAccess: z
+            .object({
+              accountRequired: z.literal(true),
+              repositoryAccessRequired: z.literal(true),
+              visibility: z.literal("repository-collaborators"),
+              directHttpsApiPublic: z.literal(true),
+            })
+            .optional(),
           directHttpsIsUniversalDoor: z.literal(true),
           hostedAgentToolWrite: z.literal(false),
           privateMatterFacts: z.literal(false),
@@ -1561,6 +1617,7 @@ export const AgentWakeSchema = z
         })
       ),
     }),
+    bothWorlds: z.array(BothWorldsJourneySchema).optional(),
     evidenceLanes: z.array(
       z.object({
         id: z.string(),
@@ -2338,6 +2395,108 @@ function registerAgentInterfaceOpenApi(app: OpenAPIHono) {
       },
     });
   }
+
+  for (const path of [llmsTxtPath, wellKnownLlmsTxtPath] as const) {
+    app.openAPIRegistry.registerPath({
+      method: "get",
+      path,
+      operationId:
+        path === llmsTxtPath ? "getLlmsGuide" : "getWellKnownLlmsGuide",
+      summary: "Read the concise Markdown orientation for LLM and coding agents",
+      description:
+        "Stateless Markdown index grouping TaxSorted's public read doors, stateless computation tools, local-custody routes and hard safety walls.",
+      request: { headers: AgentRequestHeaders },
+      security: [],
+      responses: {
+        200: {
+          description: "Current Markdown agent guide.",
+          headers: publicResponseHeaders,
+          content: { "text/markdown": { schema: z.string() } },
+        },
+        304: {
+          description:
+            "The supplied ETag still identifies these exact guide bytes.",
+          headers: publicResponseHeaders,
+        },
+        400: {
+          description: "LLM guide routes do not accept query parameters.",
+          content: { "application/json": { schema: AgentDoorError } },
+        },
+      },
+    });
+    app.openAPIRegistry.registerPath({
+      method: "head",
+      path,
+      operationId:
+        path === llmsTxtPath ? "headLlmsGuide" : "headWellKnownLlmsGuide",
+      summary: "Check the Markdown orientation for LLM and coding agents",
+      request: { headers: AgentRequestHeaders },
+      security: [],
+      responses: {
+        200: {
+          description: "Current Markdown guide metadata.",
+          headers: publicResponseHeaders,
+        },
+        304: {
+          description: "The Markdown guide is unchanged.",
+          headers: publicResponseHeaders,
+        },
+        400: {
+          description: "LLM guide routes do not accept query parameters.",
+        },
+      },
+    });
+  }
+
+  app.openAPIRegistry.registerPath({
+    method: "get",
+    path: agentToolsPath,
+    operationId: "listTaxSortedAgentTools",
+    summary: "List self-describing TaxSorted tools for AI agents",
+    description:
+      "Stateless, read-only catalog projecting TaxSorted's public-read and credentialed stateless-compute endpoints into MCP-annotation-compatible tool descriptors with Draft 2020-12 JSON Schemas, auth scopes, review stops, validated synthetic examples and Both Worlds human parity.",
+    request: { headers: AgentRequestHeaders },
+    security: [],
+    responses: {
+      200: {
+        description: "Current machine tool catalog.",
+        headers: publicResponseHeaders,
+        content: {
+          "application/json": { schema: AgentToolsCatalogSchema },
+        },
+      },
+      304: {
+        description:
+          "The supplied ETag still identifies these exact tool-catalog bytes.",
+        headers: publicResponseHeaders,
+      },
+      400: {
+        description: "The agent tool catalog does not accept query parameters.",
+        content: { "application/json": { schema: AgentDoorError } },
+      },
+    },
+  });
+  app.openAPIRegistry.registerPath({
+    method: "head",
+    path: agentToolsPath,
+    operationId: "headTaxSortedAgentTools",
+    summary: "Check the self-describing TaxSorted agent tool catalog",
+    request: { headers: AgentRequestHeaders },
+    security: [],
+    responses: {
+      200: {
+        description: "Current tool-catalog metadata.",
+        headers: publicResponseHeaders,
+      },
+      304: {
+        description: "The tool catalog is unchanged.",
+        headers: publicResponseHeaders,
+      },
+      400: {
+        description: "The agent tool catalog does not accept query parameters.",
+      },
+    },
+  });
 
   for (const route of [
     {
