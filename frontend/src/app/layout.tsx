@@ -72,67 +72,67 @@ export default function RootLayout({
               <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-3 gap-y-1 md:justify-end">
                 <Link
                   href="/download"
-                  className="inline-flex min-h-11 items-center font-medium text-accent underline decoration-line-strong underline-offset-4 hover:text-accent-deep"
+                  className="ts-link inline-flex min-h-11 items-center font-medium"
                 >
                   Local app
                 </Link>
                 <Link
                   href="/services"
-                  className="inline-flex min-h-11 items-center font-medium text-accent underline decoration-line-strong underline-offset-4 hover:text-accent-deep"
+                  className="ts-link inline-flex min-h-11 items-center font-medium"
                 >
                   Services
                 </Link>
                 <Link
                   href="/checkup"
-                  className="inline-flex min-h-11 items-center font-medium text-accent underline decoration-line-strong underline-offset-4 hover:text-accent-deep"
+                  className="ts-link inline-flex min-h-11 items-center font-medium"
                 >
                   My tax year
                 </Link>
                 <Link
                   href="/books"
-                  className="inline-flex min-h-11 items-center font-medium text-accent underline decoration-line-strong underline-offset-4 hover:text-accent-deep"
+                  className="ts-link inline-flex min-h-11 items-center font-medium"
                 >
                   Money records
                 </Link>
                 <Link
                   href="/learn"
-                  className="inline-flex min-h-11 items-center font-medium text-accent underline decoration-line-strong underline-offset-4 hover:text-accent-deep"
+                  className="ts-link inline-flex min-h-11 items-center font-medium"
                 >
                   Tax guides
                 </Link>
                 <Link
                   href="/put-it-right"
-                  className="inline-flex min-h-11 items-center font-medium text-accent underline decoration-line-strong underline-offset-4 hover:text-accent-deep"
+                  className="ts-link inline-flex min-h-11 items-center font-medium"
                 >
                   Help & corrections
                 </Link>
                 <Link
                   href="/uk"
-                  className="inline-flex min-h-11 items-center font-medium text-accent underline decoration-line-strong underline-offset-4 hover:text-accent-deep"
+                  className="ts-link inline-flex min-h-11 items-center font-medium"
                 >
                   UK system
                 </Link>
                 <Link
                   href="/trust"
-                  className="inline-flex min-h-11 items-center font-medium text-accent underline decoration-line-strong underline-offset-4 hover:text-accent-deep"
+                  className="ts-link inline-flex min-h-11 items-center font-medium"
                 >
                   Trust and boundaries
                 </Link>
                 <Link
                   href="/feedback"
-                  className="inline-flex min-h-11 items-center font-medium text-accent underline decoration-line-strong underline-offset-4 hover:text-accent-deep"
+                  className="ts-link inline-flex min-h-11 items-center font-medium"
                 >
                   Feedback
                 </Link>
                 <Link
                   href="/about"
-                  className="inline-flex min-h-11 items-center font-medium text-accent underline decoration-line-strong underline-offset-4 hover:text-accent-deep"
+                  className="ts-link inline-flex min-h-11 items-center font-medium"
                 >
                   About
                 </Link>
                 <Link
                   href="/about#licences"
-                  className="inline-flex min-h-11 items-center font-medium text-accent underline decoration-line-strong underline-offset-4 hover:text-accent-deep"
+                  className="ts-link inline-flex min-h-11 items-center font-medium"
                 >
                   Licences
                 </Link>

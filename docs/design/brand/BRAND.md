@@ -167,8 +167,11 @@ MoneyHelper is the government-backed Money and Pensions Service, so it is part o
 
 ## 4. Patterns that carry meaning
 
-Only the focus rule ships as shared CSS in this change. The other rows are the spec for the follow-up (§12). Some
-components already use the attention colours, but none of these patterns is a shared class or component yet.
+The focus rule, links (`.ts-link` and `.ts-link-on-ink`), primrose highlighter (`.ts-highlight`), provenance band
+(`.ts-provenance` / `ProvenanceFigure`), boundary notes (`BoundaryNote`), attention callouts (`AttentionNote`),
+amounts (`TaxAmount`), and words-plus-edge status stamps (`StatusStamp`) now ship as shared CSS and React
+primitives under `frontend/src/app/globals.css` and `frontend/src/components/ui/` (added in the 2026-12-08 Phase 2
+UI pass). Remaining legacy route migrations are tracked in §12.
 
 | Pattern | Spec | Meaning |
 |---|---|---|
@@ -492,84 +495,39 @@ social card and metadata, the desktop icon, and only the migrations the colour c
 
 ---
 
-## 12. Follow-ups (not in this change)
+## 12. Follow-ups (progress and remaining work)
 
-**Status vocabulary** (the agreed follow-up; §4). All paths are under `frontend/src/`:
-1. `components/ui/badge.tsx`: replace the `success`, `warning`, `error` and `info` variants with §4 words and
-   edges. Users include "Business checked" in `features/books/records-client.tsx` and "All rounds completed" in
-   `components/learn/learning-playground.tsx`.
-2. **Status ticks** (none is heather now):
-   - `app/vat/file/file-client.tsx:102` ("Filed. Receipted.");
-   - `components/vat/vat-obligations-list.tsx:118`, `vat-return-form.tsx:367`, `vat-connection-card.tsx:24`;
-   - `components/dashboard/hmrc-connections.tsx:26`, `recent-submissions.tsx:27, 60, 152`,
-     `attention-required.tsx:169`, `entity-header.tsx:148`;
-   - `components/prep/quarter-card.tsx:187` ("Copied for checking ✓");
-   - the now-neutral `CheckCircle2` at `app/vat/[entityId]/submit/submit-page-client.tsx:250` and the home step
-     icons.
+**Completed in the 2026-12-08 Phase 2 UI & Brand pass (`Track 3`):**
+- **Shared §4 patterns built:** `.ts-link`, `.ts-link-on-ink` (light link style for `bg-ink` panels), `.ts-highlight`,
+  `.ts-provenance`, `.ts-edge-not-final`, `.ts-edge-recorded`, and `.ts-attention-surface` in
+  `frontend/src/app/globals.css` (with forced-colours fallback for primrose bands); plus reusable primitives
+  `StatusStamp`, `BoundaryNote`, `AttentionNote`, `TaxAmount`, and `ProvenanceFigure` in `frontend/src/components/ui/`.
+- **Core UI primitives migrated:** `badge.tsx`, `alert.tsx`, `action-error.tsx`, `button.tsx` (`destructive` moved to
+  brick `warm`, `link` onto `.ts-link`), and `demo-notice.tsx` (dashed boundary bar, no heather wash).
+- **Status-vocabulary & dashboard components migrated:** `components/services/service-card.tsx` (words-plus-edge
+  status chips replacing heather/amber), all eight `components/dashboard/*` cards (removing green/yellow/red/blue
+  traffic lights, warning icons and green ticks), `components/tax-expert/MtdExpertCheck.tsx` and
+  `PersonalThresholdCheck.tsx` (words-plus-edge status cards, brick errors, primrose-highlighted ANI figure with no
+  heather/brick contact), `app/home-client.tsx` (primrose focal highlight, Step 03 tick replaced by `Compass`, dashed
+  custody/sandbox boundary notes), and `app/layout.tsx` (footer `.ts-link`).
+- **Dead `focus-visible:` utilities cleaned** from `app/home-client.tsx`, `components/tax-expert/MtdExpertCheck.tsx`,
+  and `components/tax-expert/PersonalThresholdCheck.tsx`.
+- **Navigation language honesty:** `LanguageSwitcher` now labels itself honestly as navigation language across all
+  six locales (`lang.navLabel` / `lang.navNote`), keeping `field-sizing-content` desktop width and Urdu RTL intact.
 
-   ✓ glyph bullets: `app/uk/public-funding/page.tsx:437-440`, `app/uk/politics/people/people-directory.tsx:320-323`
-   and `app/uk/politics/method/page.tsx:70`.
-3. **Warning icons:** 8 uses in 7 files, replaced by the attention pattern and words:
-   - `components/vat/vat-obligations-list.tsx:120`, `vat-connection-card.tsx:31`, `vat-liabilities-card.tsx:139`,
-     `vat-return-form.tsx:359`;
-   - `components/dashboard/hmrc-connections.tsx:37, 86`, `attention-required.tsx:64`, `compliance-score.tsx:131`.
-4. **Amounts pattern.** Build it, then move `components/vat/vat-liabilities-card.tsx` onto it:
-   - the outstanding total in `text-red-600`/`text-green-600` (line 67);
-   - the overdue amount in `text-red-600` (line 155);
-   - the red and green trend arrows (lines 58 and 60).
-5. **Green and emerald utilities:** 94 class uses in 27 files (counted 2026-10-21). Remove them where they signal
-   status, such as "Filed", green ticks, the compliance-score traffic light, ledger and records states, and
-   learning feedback. Those still most visible beside heather:
-   - the `emerald-50` dated-window panels in `app/uk/politics/decisions/decision-guide.tsx:342-360`, whose button
-     is now heather (§11.8);
-   - the `text-emerald-200` eyebrow on the ink hero at `app/uk/public-funding/page.tsx:331`;
-   - `emerald-50` callouts in haworth-v-hmrc, opportunities/[slug], public-funding, regulator-scrutiny and cases.
-6. **Two error reds.** Stock `red-600`/`red-700` errors (mileage, PersonalThresholdCheck, csv-import,
-   eligibility-form) now differ from the brick `text-warm` errors on `/plan`. Move all of them to the attention
-   pattern.
-7. **Sandbox notes become boundary notes.** That is about 65 `amber-50` notes, plus the yellow warning badges.
-8. **Heather status.** The token swap left heather marking a status in these places (the exceptions §3 names).
-   Where heather sits beside amber, grey, sky or rose, the tint alone separates the states:
-   - `components/services/service-card.tsx:6`: `available` is a heather wash, against grey `guidance` and amber
-     `sandbox` (on `/services` and the audience pages);
-   - `app/books/page.tsx:169`: the audience status chips ("Open now", "Bounded tools open", "Not yet");
-   - `app/books/connect/page.tsx:59, 73`: "Available now" chips;
-   - `app/plan/page.tsx:92`: status eyebrows in heather caps ("Bounded check open", "Not yet", "Review required");
-   - `app/uk/politics/integrity/page.tsx:27`: `Live` is heather, against amber `Review gate` and sky `Mapped`;
-   - `components/tax-expert/MtdExpertCheck.tsx:272`: a `determined` answer gets a heather panel, against amber
-     `needs_facts` and rose for the rest: a traffic light with heather as "answer";
-   - `app/uk/tax-industry/page.tsx:657`: access and official status in heather caps;
-   - `app/trust/page.tsx:62`: the boundary state labels ("Production filing not live", "Browser-local" …).
-
-   All of them move to the §4 words-plus-edge vocabulary: mono caps ink labels, dashed where the state is a limit.
-   The VAT completion view, which the approved design files said must change with the tokens, lost its heather in
-   this change (§11.3); its tick and success layout remain for this follow-up.
-9. **`/vat` and `/dashboard`:** migrate them, or hide them from navigation until they are migrated (Yu, §14).
-
-**Patterns not yet built:** links (hover underline and `:visited`), the primrose highlighter and provenance
-band, the boundary note and attention components, and amounts (§4). No highlighter CSS ships in this change.
-
-**Contrast and colour found during this change:**
-- `ApiLink` (`app/uk/politics/integrity/page.tsx:39`) is used inside the `bg-ink` paragraph at `:479`, where
-  heather on ink is 2.62:1. This failure predates the change (the old green was 2.06). Links on ink panels need a
-  light link style.
-- Link underlines in `decoration-line` (`#ded8cd`, 1.29:1) appear on 28 lines. On ink-coloured links the
-  underline is the only link cue, so move these four to `decoration-line-strong`:
-  - `app/uk/politics/people/people-directory.tsx:522`;
-  - `app/uk/politics/api/page.tsx:328`;
-  - `app/uk/tax-identity/page.tsx:1047`;
-  - `app/uk/public-funding/page.tsx:813`.
-- Heather used as data: the meter fill at `app/uk/politics/integrity/page.tsx:283` is `bg-accent`. It passes, but
-  heather means action, so consider `bg-ink-soft`.
-
-**Cleanup.** The unlayered global rule always overrides `focus-visible:outline-*` and `focus-visible:ring-*`
-utilities, so they are dead code. Remove them from 16 files:
-- `components/ui/button.tsx`, `components/ui/input.tsx`;
-- `components/prep/`: money-inbox, ledger, record-form, cited, eligibility-form;
-- `components/tax-expert/`: PersonalThresholdCheck, MtdExpertCheck;
-- `app/uk/tax-expert/page.tsx`, `app/uk/personal-tax/page.tsx`, `app/uk/politics/people/people-directory.tsx`;
-- `app/tools/mileage/mileage-client.tsx`, `app/checkup/tax-year-progress.tsx`, `app/download/page.tsx`;
-- `app/home-client.tsx` (`focus-visible:outline-white`).
+**Remaining status vocabulary and route follow-ups** (all paths under `frontend/src/`):
+1. Legacy route-level files outside Track 3 scope still to migrate:
+   - `components/vat/*` and `app/vat/*` (VAT flow tracked separately; `vat-liabilities-card.tsx` can adopt `TaxAmount`);
+   - `components/prep/*`, `components/learn/*`, and `features/books/*` remaining emerald/amber washes and `quarter-card.tsx` tick;
+   - `app/books/page.tsx`, `app/books/connect/page.tsx`, `app/plan/page.tsx`, `app/trust/page.tsx`,
+     `app/uk/politics/*`, `app/uk/public-funding/*`, `app/uk/tax-identity/*`, `app/uk/tax-industry/*`, and
+     `app/uk/cases/*` remaining `emerald-50`, `amber-50`, `✓` bullets, `decoration-line` ink-link underlines, and
+     `ApiLink` on `bg-ink` (now ready to adopt `.ts-link-on-ink`).
+2. **Dead `focus-visible:` cleanup remaining:** `components/prep/*`, `app/uk/tax-expert/page.tsx`,
+   `app/uk/personal-tax/page.tsx`, `app/uk/politics/people/people-directory.tsx`,
+   `app/tools/mileage/mileage-client.tsx`, `app/checkup/tax-year-progress.tsx`, and `app/download/page.tsx`.
+3. **`/vat` and `/dashboard`:** `/dashboard` shared cards are now migrated onto Common Reader tokens; `/vat`
+   remains to be reconciled with Track 2 user-flow work and Yu's §14 decision.
 
 Plain `focus:` utilities, such as those on `<main>` in `app/layout.tsx` and in haworth-v-hmrc, still apply when
 focus is not keyboard-visible. They are not dead code.

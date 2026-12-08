@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { Link2, AlertTriangle, CheckCircle, XCircle } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Link2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { StatusStamp, type StatusStampKind } from "@/components/ui/status-stamp";
+import { AttentionNote } from "@/components/ui/attention-note";
 import type { HMRCConnection, ConnectionStatus } from "@/types/dashboard";
 
 interface HMRCConnectionsProps {
@@ -16,33 +17,28 @@ interface HMRCConnectionsProps {
 const STATUS_CONFIG: Record<
   ConnectionStatus,
   {
-    icon: typeof CheckCircle;
-    iconColor: string;
+    stampKind: StatusStampKind;
     label: string;
     action?: string;
   }
 > = {
   connected: {
-    icon: CheckCircle,
-    iconColor: "text-green-500",
+    stampKind: "recorded",
     label: "Connected",
   },
   "not-connected": {
-    icon: XCircle,
-    iconColor: "text-gray-400",
-    label: "Not connected",
+    stampKind: "not-final",
+    label: "NOT CONNECTED",
     action: "Connect",
   },
   expiring: {
-    icon: AlertTriangle,
-    iconColor: "text-yellow-500",
-    label: "Expires soon",
+    stampKind: "attention",
+    label: "EXPIRES SOON",
     action: "Renew",
   },
   expired: {
-    icon: XCircle,
-    iconColor: "text-red-500",
-    label: "Expired",
+    stampKind: "attention",
+    label: "EXPIRED",
     action: "Reconnect",
   },
 };
@@ -60,15 +56,15 @@ export function HMRCConnections({
   );
 
   return (
-    <Card>
+    <Card className="border-line bg-surface">
       <CardHeader className="flex flex-row items-center justify-between pb-2">
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <Link2 className="h-5 w-5 text-blue-500" />
+        <CardTitle className="flex items-center gap-2 text-lg text-ink">
+          <Link2 aria-hidden="true" className="h-5 w-5 text-ink-soft" />
           HMRC Connections
         </CardTitle>
         <Link
           href="/settings/connections"
-          className="text-sm text-blue-600 hover:underline"
+          className="ts-link text-sm font-medium"
         >
           Manage
         </Link>
@@ -82,10 +78,11 @@ export function HMRCConnections({
               <ConnectionRow key={connection.type} connection={connection} />
             ))}
             {needsAttention && (
-              <p className="mt-3 flex items-center gap-1.5 text-sm text-yellow-600">
-                <AlertTriangle className="h-4 w-4" />
-                <span>Connect all services to submit filings automatically</span>
-              </p>
+              <AttentionNote role="status" title="Connection needed" className="mt-3">
+                <p className="text-sm text-ink">
+                  Connect or renew each HMRC service before submitting filings directly.
+                </p>
+              </AttentionNote>
             )}
           </div>
         )}
@@ -96,24 +93,24 @@ export function HMRCConnections({
 
 function ConnectionRow({ connection }: { connection: HMRCConnection }) {
   const config = STATUS_CONFIG[connection.status];
-  const Icon = config.icon;
+  const detailText =
+    connection.status === "connected" && connection.identifier
+      ? `Connected — ${connection.identifier}`
+      : connection.status === "expiring" && connection.daysUntilExpiry
+        ? `Expires in ${connection.daysUntilExpiry} days`
+        : undefined;
 
   return (
-    <div className="flex items-center justify-between rounded-lg border border-gray-100 p-3">
-      <div className="flex items-center gap-3">
-        <Icon className={cn("h-5 w-5", config.iconColor)} />
-        <div>
-          <div className="font-medium text-gray-900">
-            {connection.displayName}
-          </div>
-          <div className="text-sm text-gray-500">
-            {connection.status === "connected" && connection.identifier
-              ? `Connected - ${connection.identifier}`
-              : connection.status === "expiring" && connection.daysUntilExpiry
-                ? `Expires in ${connection.daysUntilExpiry} days`
-                : config.label}
-          </div>
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-paper/50 p-3.5">
+      <div className="space-y-1">
+        <div className="font-medium text-ink">
+          {connection.displayName}
         </div>
+        <StatusStamp
+          kind={config.stampKind}
+          label={connection.status === "connected" ? (detailText ?? config.label) : config.label}
+          detail={connection.status === "connected" ? undefined : detailText}
+        />
       </div>
       {config.action && (
         <Button variant="outline" size="sm" asChild>
@@ -129,7 +126,7 @@ function ConnectionRow({ connection }: { connection: HMRCConnection }) {
 function HMRCConnectionsEmpty() {
   return (
     <div className="py-4 text-center">
-      <p className="text-sm text-gray-600 mb-4">
+      <p className="mb-4 text-sm text-ink-soft">
         Connect to HMRC to submit your tax returns directly.
       </p>
       <Button variant="outline" asChild>
@@ -141,7 +138,7 @@ function HMRCConnectionsEmpty() {
 
 function HMRCConnectionsSkeleton() {
   return (
-    <Card>
+    <Card className="border-line bg-surface">
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <div className="flex items-center gap-2">
           <Skeleton className="h-5 w-5 rounded" />
@@ -154,14 +151,11 @@ function HMRCConnectionsSkeleton() {
           {[1, 2].map((i) => (
             <div
               key={i}
-              className="flex items-center justify-between rounded-lg border border-gray-100 p-3"
+              className="flex items-center justify-between rounded-xl border border-line p-3.5"
             >
-              <div className="flex items-center gap-3">
-                <Skeleton className="h-5 w-5 rounded-full" />
-                <div>
-                  <Skeleton className="h-4 w-20" />
-                  <Skeleton className="mt-1 h-3 w-32" />
-                </div>
+              <div className="space-y-2">
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-5 w-36" />
               </div>
             </div>
           ))}
