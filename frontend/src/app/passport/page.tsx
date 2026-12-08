@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
+import { HANDOVER_AND_COPY_OPTIONS } from "@/lib/tax-flow-guidance";
 import { PassportClient } from "./passport-client";
 
 export const metadata: Metadata = {
@@ -66,6 +68,32 @@ export default function PassportPage() {
       </div>
 
       <PassportClient />
+
+      <details className="mt-10 rounded-3xl border border-line bg-surface px-6 py-2 print:hidden">
+        <summary className="min-h-14 cursor-pointer py-4 font-semibold text-ink">
+          How this Passport differs from a year summary or workspace backup
+        </summary>
+        <dl className="grid gap-4 border-t border-line py-5 md:grid-cols-3">
+          {HANDOVER_AND_COPY_OPTIONS.map((option) => (
+            <div key={option.id} className="flex flex-col rounded-2xl border border-line bg-paper p-4">
+              <dt className="font-semibold text-ink">{option.title}</dt>
+              <dd className="mt-2 grow space-y-1.5 text-sm leading-6 text-ink-soft">
+                <p><strong className="text-ink">Format:</strong> {option.format}</p>
+                <p>{option.scope}</p>
+                <p>{option.custody}</p>
+              </dd>
+              {option.id !== "tax-passport" && (
+                <Link
+                  href={option.href}
+                  className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-accent underline underline-offset-4 hover:text-accent-deep"
+                >
+                  {option.actionLabel} →
+                </Link>
+              )}
+            </div>
+          ))}
+        </dl>
+      </details>
 
       <section
         aria-labelledby="passport-contract-title"
