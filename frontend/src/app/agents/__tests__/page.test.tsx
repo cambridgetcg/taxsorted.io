@@ -44,8 +44,14 @@ describe("Machine doorway (/agents) page", () => {
     const { container } = render(<AgentsDoorwayPage />);
     const text = container.textContent ?? "";
 
+    expect(screen.getByRole("link", { name: /get a free api key/i })).toHaveAttribute(
+      "href",
+      "/developers",
+    );
     expect(text).toContain("MTD for Income Tax readiness");
     expect(text).toContain("Residential SDLT");
+    expect(text).toContain("POST /v1/uk/personal-tax/thresholds");
+    expect(text).toContain("POST /v1/uk/vat/validate");
     expect(text).toContain("Browser & desktop local only");
     expect(text).toContain("HMRC sandbox · not production filing");
     expect(text).toContain("source_review_required");

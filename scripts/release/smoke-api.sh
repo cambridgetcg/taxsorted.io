@@ -1246,8 +1246,8 @@ jq --exit-status '
   .resources.taxExpert.assessment.method == "POST" and
   .resources.taxExpert.assessment.authentication.openApiSecurityScheme == "WorkspaceKey" and
   .resources.taxExpert.assessment.authentication.requiredScope == "tax-expert:assess" and
-  .resources.taxExpert.assessment.availability == "credentialed-design-partner" and
-  .resources.taxExpert.assessment.publicSelfServiceKeyProvisioning == false and
+  .resources.taxExpert.assessment.availability == "self-service-sandbox-and-paid" and
+  .resources.taxExpert.assessment.publicSelfServiceKeyProvisioning == true and
   .resources.taxExpert.assessment.workspaceKeyIdentifiesWorkspace == true and
   .resources.taxExpert.assessment.requestFactsStorage == "not-written-to-application-storage" and
   .resources.taxExpert.assessment.applicationStateWrite == false and
@@ -1277,13 +1277,13 @@ jq --exit-status '
   .resources.professionalTools.operatorKeyLifecycle.issueWithFiniteExpiry == true and
   .resources.professionalTools.operatorKeyLifecycle.overlappingRotation == true and
   .resources.professionalTools.operatorKeyLifecycle.explicitRevocation == true and
-  .resources.professionalTools.operatorKeyLifecycle.selfService == false and
-  .resources.professionalTools.operatorKeyLifecycle.securePublicDelivery == false and
-  .resources.professionalTools.operatorKeyLifecycle.authenticatedAdminAuditTrail == false and
-  .resources.professionalTools.status == "credentialed-design-partner" and
-  .resources.professionalTools.executableTaskCount == 2 and
-  .resources.professionalTools.access.availability == "credentialed-design-partner" and
-  .resources.professionalTools.access.publicSelfServiceKeyProvisioning == false and
+  .resources.professionalTools.operatorKeyLifecycle.selfService == true and
+  .resources.professionalTools.operatorKeyLifecycle.securePublicDelivery == true and
+  .resources.professionalTools.operatorKeyLifecycle.authenticatedAdminAuditTrail == true and
+  .resources.professionalTools.status == "self-service-sandbox-and-paid" and
+  .resources.professionalTools.executableTaskCount == 4 and
+  .resources.professionalTools.access.availability == "self-service-sandbox-and-paid" and
+  .resources.professionalTools.access.publicSelfServiceKeyProvisioning == true and
   .resources.professionalTools.access.confidentialAccessRequestIntake == false and
   .resources.professionalTools.access.browserAccountProvidesWorkspaceKey == false and
   .resources.professionalTools.access.workspaceKeyIdentifiesCallingWorkspace == true and
@@ -1340,8 +1340,8 @@ curl --fail --silent --show-error \
   https://api.taxsorted.io/v1/uk/professional-tools | \
   jq --exit-status '
     .schema == "taxsorted.uk.professional-tools/1" and
-    .status == "credentialed-design-partner" and
-    .access.publicSelfServiceKeyProvisioning == false and
+    .status == "self-service-sandbox-and-paid" and
+    .access.publicSelfServiceKeyProvisioning == true and
     .access.confidentialAccessRequestIntake == false and
     .access.workspaceKeyIdentifiesCallingWorkspace == true and
     .access.requestFactsMayBePersonalData == true and
@@ -1360,19 +1360,21 @@ curl --fail --silent --show-error \
     .keyLifecycle.overlappingRotation == true and
     .keyLifecycle.explicitRevocation == true and
     .keyLifecycle.newKeysRequireFiniteExpiry == true and
-    .keyLifecycle.selfService == false and
-    .keyLifecycle.securePublicDeliveryAvailable == false and
-    .keyLifecycle.authenticatedAdminAuditTrailAvailable == false and
+    .keyLifecycle.selfService == true and
+    .keyLifecycle.securePublicDeliveryAvailable == true and
+    .keyLifecycle.authenticatedAdminAuditTrailAvailable == true and
     .boundaries.clientOrMatterRecords == false and
     .boundaries.filingOrSubmission == false and
-    .boundaries.publishedRateLimitContract == false and
+    .boundaries.publishedRateLimitContract == true and
     .boundaries.publishedProfessionalPrivacyAndRetentionPolicy == false and
     .boundaries.publishedSecurityAssessment == false and
-    .boundaries.selfServiceKeyRotationOrRevocation == false and
+    .boundaries.selfServiceKeyRotationOrRevocation == true and
     .boundaries.publishedHighAvailabilityContract == false and
-    (.tasks | length) == 2 and
+    (.tasks | length) == 4 and
     (.tasks | any(.operationId == "calculateResidentialSdlt" and .requiredScope == "sdlt:calculate")) and
-    (.tasks | any(.operationId == "assessMtdIncomeTaxReadiness" and .requiredScope == "tax-expert:assess"))
+    (.tasks | any(.operationId == "assessMtdIncomeTaxReadiness" and .requiredScope == "tax-expert:assess")) and
+    (.tasks | any(.operationId == "assessPersonalTaxThresholds" and .requiredScope == "personal-tax:assess")) and
+    (.tasks | any(.operationId == "validateUkVatReturn" and .requiredScope == "vat:validate"))
   ' >/dev/null
 
 curl --fail --silent --show-error \
@@ -1615,8 +1617,9 @@ awk 'tolower($1) == "content-type:" { found = (tolower($2) ~ /^application\/json
 jq --exit-status '
   .error == "invalid_api_key" and
   .requiredScope == "tax-expert:assess" and
-  .access.publicSelfServiceKeyProvisioning == false and
+  .access.publicSelfServiceKeyProvisioning == true and
   .access.confidentialAccessRequestIntake == false and
+  (.nextActions | any(.id == "get-free-api-key")) and
   (.nextActions | any(.id == "inspect-professional-tools" and .href == "/v1/uk/professional-tools")) and
   (.nextActions | any(.id == "inspect-professional-openapi" and .href == "/openapi/professional-tools-uk.json")) and
   (.requestId | type == "string")

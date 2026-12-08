@@ -179,7 +179,7 @@ describe("agent interface", () => {
       "tax-expert-assessment-required-scope: tax-expert:assess",
     );
     expect(body).toContain(
-      "tax-expert-assessment-availability: credentialed design partner; no public self-service key provisioning",
+      "tax-expert-assessment-availability: self-service sandbox and paid at https://taxsorted.io/developers",
     );
     expect(body).toContain(
       "tax-expert-assessment-request-fact-storage: not written to application storage",
@@ -194,7 +194,7 @@ describe("agent interface", () => {
       "professional-tools: GET https://api.taxsorted.io/v1/uk/professional-tools",
     );
     expect(body).toContain(
-      "professional-tools-access-gap: no public self-service key provisioning and no confidential access-request intake",
+      "professional-tools-access-gap: browser session cookies are never accepted as workspace keys and no confidential access-request intake is live",
     );
     expect(body).toContain(
       "professional-workspace-key: GET https://api.taxsorted.io/v1/api-workspace",
@@ -209,10 +209,16 @@ describe("agent interface", () => {
       "professional-workspace-key-input: no query string and no declared request body; either is rejected with 400 before authentication; no client or tax facts",
     );
     expect(body).toContain(
-      "professional-key-lifecycle: operator-managed inspect, finite-expiry issue, overlapping rotate and explicit revoke; no self-service, public delivery or authenticated admin audit trail",
+      "professional-key-lifecycle: self-service passkey console (https://taxsorted.io/developers) and operator CLI: inspect, finite-expiry issue, overlapping rotate, explicit revoke and workspace key audit trail",
     );
     expect(body).toContain(
       "sdlt-calculation: POST https://api.taxsorted.io/v1/uk/sdlt/calculations",
+    );
+    expect(body).toContain(
+      "personal-tax-thresholds: POST https://api.taxsorted.io/v1/uk/personal-tax/thresholds",
+    );
+    expect(body).toContain(
+      "vat-validate: POST https://api.taxsorted.io/v1/uk/vat/validate",
     );
     expect(body).toContain("methods: GET, HEAD, OPTIONS\n");
     expect(body).toContain("methods-scope: this doorway only");
@@ -629,19 +635,20 @@ describe("agent interface", () => {
         issueWithFiniteExpiry: true,
         overlappingRotation: true,
         explicitRevocation: true,
-        selfService: false,
-        securePublicDelivery: false,
-        authenticatedAdminAuditTrail: false,
+        selfService: true,
+        securePublicDelivery: true,
+        authenticatedAdminAuditTrail: true,
       },
-      status: "credentialed-design-partner",
+      status: "self-service-sandbox-and-paid",
       audiences: [
         "solicitors-and-conveyancers",
         "accountants-and-tax-advisers",
       ],
-      executableTaskCount: 2,
+      executableTaskCount: 4,
       access: {
-        availability: "credentialed-design-partner",
-        publicSelfServiceKeyProvisioning: false,
+        availability: "self-service-sandbox-and-paid",
+        publicSelfServiceKeyProvisioning: true,
+        selfServiceConsoleUrl: "https://taxsorted.io/developers",
         confidentialAccessRequestIntake: false,
         browserAccountProvidesWorkspaceKey: false,
         workspaceKeyIdentifiesCallingWorkspace: true,
@@ -683,8 +690,8 @@ describe("agent interface", () => {
           credential: "TaxSorted workspace key",
           requiredScope: "tax-expert:assess",
         },
-        availability: "credentialed-design-partner",
-        publicSelfServiceKeyProvisioning: false,
+        availability: "self-service-sandbox-and-paid",
+        publicSelfServiceKeyProvisioning: true,
         inputSensitivity: "financial-facts",
         directIdentifiersRequested: false,
         workspaceKeyIdentifiesWorkspace: true,

@@ -25,11 +25,13 @@
 
 ## Stateless computation tools (server-to-server Bearer workspace key)
 
-- `POST https://api.taxsorted.io/v1/uk/sdlt/calculations` (scope: `sdlt:calculate`, OpenAPI: https://api.taxsorted.io/openapi/professional-tools-uk.json): Residential SDLT for one dwelling in England or Northern Ireland. Money in integer pence; complex, unknown or future-dated cases return `needs_review`.
-- `POST https://api.taxsorted.io/v1/uk/tax-expert/mtd-income-tax/assessments` (scope: `tax-expert:assess`, OpenAPI: https://api.taxsorted.io/openapi/tax-expert-uk.json): MTD for Income Tax readiness classification with `WhyGraph` and dated sources. Overdue source ledgers stop cleanly with `source_review_required`.
+- `POST https://api.taxsorted.io/v1/uk/sdlt/calculations` (scope: `sdlt:calculate`, 2p PAYG, OpenAPI: https://api.taxsorted.io/openapi/professional-tools-uk.json): Residential SDLT for one dwelling in England or Northern Ireland. Money in integer pence; complex, unknown or future-dated cases return `needs_review`.
+- `POST https://api.taxsorted.io/v1/uk/tax-expert/mtd-income-tax/assessments` (scope: `tax-expert:assess`, 5p PAYG, OpenAPI: https://api.taxsorted.io/openapi/tax-expert-uk.json): MTD for Income Tax readiness classification with `WhyGraph` and dated sources. Overdue source ledgers stop cleanly with `source_review_required` (never billed).
+- `POST https://api.taxsorted.io/v1/uk/personal-tax/thresholds` (scope: `personal-tax:assess`, 5p PAYG, OpenAPI: https://api.taxsorted.io/openapi/professional-tools-uk.json): 2026/27 quarter-pence Adjusted Net Income, Personal Allowance taper (£100k–£125,140), High Income Child Benefit Charge (£60k–£80k) and Tax-Free Childcare statutory income test.
+- `POST https://api.taxsorted.io/v1/uk/vat/validate` (scope: `vat:validate`, 2p PAYG, OpenAPI: https://api.taxsorted.io/openapi/professional-tools-uk.json): Pure 9-box HMRC VAT (MTD) v1.0 wire-contract validation and exact integer-pence Box 3 / Box 5 totals verification.
 - `GET https://api.taxsorted.io/v1/api-workspace` (no task scope): Inspect only the presented key's mode, scopes and expiry. Rejects query strings and request bodies with 400.
 
-Access boundary: operator-issued keys for existing design partners; no public self-service key provisioning, no browser Bearer CORS, no storage of request facts or results, and `usedForTraining: false`.
+Access & pricing: self-service workspace keys at https://taxsorted.io/developers (passkey sign-in required; free sandbox includes 50 live + 250 test calls/month with no card required; optional PAYG GBP credits from £10 at 2p–5p/call, Builder £49/month, Scale £199/month via Stripe when enabled). `4xx`/`5xx`, `test`-mode keys and `source_review_required` stops are never billed. No browser Bearer CORS, no storage of request facts or results, and `usedForTraining: false`.
 
 ## Browser-local & HMRC sandbox tools (not workspace-key APIs)
 

@@ -2,13 +2,17 @@ import { z, type OpenAPIHono } from "@hono/zod-openapi";
 import { bodyLimit } from "hono/body-limit";
 import type { Context, Next } from "hono";
 import { requireApiKey } from "./api-key.js";
+import { meterComputeEndpoint } from "./api-billing.js";
 import { assertNoDuplicateJsonKeys, StrictJsonError } from "./strict-json.js";
 import { ifNoneMatchMatches, representationEtag } from "./open-data.js";
 import { sdltRoutes } from "./routes/sdlt.js";
+import { personalTaxThresholdsRoutes } from "./routes/personal-tax-thresholds.js";
+import { vatValidateRoutes } from "./routes/vat-validate.js";
 import { createApiWorkspaceRoutes } from "./routes/api-workspace.js";
 import { createProfessionalToolsRoutes } from "./routes/professional-tools.js";
 import {
   apiWorkspacePath,
+  developerConsoleUrl,
   professionalToolsOpenApiPath,
   professionalToolsPath,
 } from "./professional-tools-contract.js";
@@ -176,6 +180,16 @@ const openApiTags = [
       "Bounded, deterministic residential Stamp Duty Land Tax calculations.",
   },
   {
+    name: "UK personal tax thresholds",
+    description:
+      "Deterministic quarter-pence 2026/27 Adjusted Net Income, Personal Allowance taper, HICBC and Tax-Free Childcare income-test assessments.",
+  },
+  {
+    name: "UK VAT validation",
+    description:
+      "Pure, stateless 9-box UK VAT return validation and integer-pence totals verification.",
+  },
+  {
     name: "Explanation contracts",
     description:
       "Shared, read-only contracts for tracing conclusions to support, responsibility, effects, challenge routes and explicit gaps.",
@@ -312,13 +326,15 @@ const openApiSliceDefinitions: readonly OpenApiSliceDefinition[] = [
     path: professionalToolsOpenApiPath,
     title: "TaxSorted UK Professional Tools API",
     description:
-      "Task-sized contract for the professional doorway, caller credential inspection, residential SDLT calculation and MTD Income Tax readiness assessment.",
+      "Task-sized contract for the professional doorway, caller credential inspection, residential SDLT calculation, MTD Income Tax readiness assessment, 2026/27 personal-tax threshold interactions and 9-box UK VAT validation.",
     allowSecuredOperations: true,
     matchesPath: (path) =>
       path === professionalToolsPath ||
       path === apiWorkspacePath ||
       hasPathPrefix(path, "/v1/uk/sdlt") ||
-      hasPathPrefix(path, "/v1/uk/tax-expert"),
+      hasPathPrefix(path, "/v1/uk/tax-expert") ||
+      hasPathPrefix(path, "/v1/uk/personal-tax") ||
+      hasPathPrefix(path, "/v1/uk/vat"),
   },
   {
     id: "tax-expert-uk",
@@ -1507,19 +1523,20 @@ export const AgentWakeSchema = z
             issueWithFiniteExpiry: z.literal(true),
             overlappingRotation: z.literal(true),
             explicitRevocation: z.literal(true),
-            selfService: z.literal(false),
-            securePublicDelivery: z.literal(false),
-            authenticatedAdminAuditTrail: z.literal(false),
+            selfService: z.literal(true),
+            securePublicDelivery: z.literal(true),
+            authenticatedAdminAuditTrail: z.literal(true),
           }),
-          status: z.literal("credentialed-design-partner"),
+          status: z.literal("self-service-sandbox-and-paid"),
           audiences: z.tuple([
             z.literal("solicitors-and-conveyancers"),
             z.literal("accountants-and-tax-advisers"),
           ]),
-          executableTaskCount: z.literal(2),
+          executableTaskCount: z.literal(4),
           access: z.object({
-            availability: z.literal("credentialed-design-partner"),
-            publicSelfServiceKeyProvisioning: z.literal(false),
+            availability: z.literal("self-service-sandbox-and-paid"),
+            publicSelfServiceKeyProvisioning: z.literal(true),
+            selfServiceConsoleUrl: z.literal(developerConsoleUrl),
             confidentialAccessRequestIntake: z.literal(false),
             browserAccountProvidesWorkspaceKey: z.literal(false),
             workspaceKeyIdentifiesCallingWorkspace: z.literal(true),
@@ -1563,8 +1580,8 @@ export const AgentWakeSchema = z
               credential: z.literal("TaxSorted workspace key"),
               requiredScope: z.literal("tax-expert:assess"),
             }),
-            availability: z.literal("credentialed-design-partner"),
-            publicSelfServiceKeyProvisioning: z.literal(false),
+            availability: z.literal("self-service-sandbox-and-paid"),
+            publicSelfServiceKeyProvisioning: z.literal(true),
             inputSensitivity: z.literal("financial-facts"),
             directIdentifiersRequested: z.literal(false),
             workspaceKeyIdentifiesWorkspace: z.literal(true),
@@ -7194,6 +7211,10 @@ function openApiTagForPath(path: string): string {
   }
   if (hasPathPrefix(path, "/v1/uk/sdlt")) return "SDLT";
   if (hasPathPrefix(path, "/v1/uk/tax-expert")) return "UK tax expert";
+  if (hasPathPrefix(path, "/v1/uk/personal-tax")) {
+    return "UK personal tax thresholds";
+  }
+  if (hasPathPrefix(path, "/v1/uk/vat")) return "UK VAT validation";
   throw new Error(`No OpenAPI slice tag is defined for ${path}.`);
 }
 
@@ -7673,6 +7694,7 @@ export function registerDeveloperApi(app: OpenAPIHono, apiOrigin: string) {
   });
   app.use("/v1/uk/sdlt/*", rejectAmbiguousJson);
   app.use("/v1/uk/sdlt/*", requireApiKey("sdlt:calculate"));
+  app.use("/v1/uk/sdlt/*", meterComputeEndpoint({ scope: "sdlt:calculate" }));
   app.route("/v1/uk/sdlt", sdltRoutes);
 
   const expertAssessmentPath =
@@ -7725,7 +7747,83 @@ export function registerDeveloperApi(app: OpenAPIHono, apiOrigin: string) {
   });
   app.use(expertAssessmentPath, rejectAmbiguousJson);
   app.use(expertAssessmentPath, requireApiKey("tax-expert:assess"));
+  app.use(
+    expertAssessmentPath,
+    meterComputeEndpoint({
+      scope: "tax-expert:assess",
+      isBillableBody: (body) =>
+        (body as { answer?: { decision?: string } } | null)?.answer?.decision !==
+        "source_review_required",
+    }),
+  );
   app.route("/v1/uk/tax-expert", ukTaxExpertRoutes);
+
+  for (const computeMount of [
+    {
+      pattern: "/v1/uk/personal-tax/*",
+      basePath: "/v1/uk/personal-tax",
+      scope: "personal-tax:assess" as const,
+      sizeMessage: "Keep personal-tax threshold requests at or below 16 KiB.",
+      mediaMessage: "Send personal-tax threshold facts as application/json.",
+      routes: personalTaxThresholdsRoutes,
+    },
+    {
+      pattern: "/v1/uk/vat/*",
+      basePath: "/v1/uk/vat",
+      scope: "vat:validate" as const,
+      sizeMessage: "Keep VAT validation requests at or below 16 KiB.",
+      mediaMessage: "Send VAT return facts as application/json.",
+      routes: vatValidateRoutes,
+    },
+  ]) {
+    app.use(computeMount.pattern, async (c, next) => {
+      c.header("Cache-Control", "no-store");
+      c.header(
+        "Link",
+        `<${professionalToolsOpenApiPath}>; rel="service-desc"; type="application/vnd.oai.openapi+json;version=3.1"`,
+      );
+      await next();
+    });
+    app.use(
+      computeMount.pattern,
+      bodyLimit({
+        maxSize: MAX_CALCULATION_BODY_BYTES,
+        onError: (c) =>
+          c.json(
+            {
+              error: "request_too_large",
+              message: computeMount.sizeMessage,
+              requestId: requestIdFor(c),
+            },
+            413,
+          ),
+      }),
+    );
+    app.use(computeMount.pattern, async (c, next) => {
+      if (c.req.method === "POST") {
+        const mediaType = c.req
+          .header("Content-Type")
+          ?.split(";", 1)[0]
+          ?.trim()
+          .toLowerCase();
+        if (mediaType !== "application/json") {
+          return c.json(
+            {
+              error: "unsupported_media_type",
+              message: computeMount.mediaMessage,
+              requestId: requestIdFor(c),
+            },
+            415,
+          );
+        }
+      }
+      await next();
+    });
+    app.use(computeMount.pattern, rejectAmbiguousJson);
+    app.use(computeMount.pattern, requireApiKey(computeMount.scope));
+    app.use(computeMount.pattern, meterComputeEndpoint({ scope: computeMount.scope }));
+    app.route(computeMount.basePath, computeMount.routes);
+  }
 
   const documentConfig = openApiDocumentConfig(apiOrigin);
   const sourceDocument = app.getOpenAPI31Document(

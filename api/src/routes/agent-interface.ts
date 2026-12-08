@@ -17,6 +17,7 @@ import { releaseDiscoveryHandles } from "../release-discovery-contract.js";
 import { ukTaxIdentity } from "../uk-tax-identity.js";
 import {
   apiWorkspacePath,
+  developerConsoleUrl,
   professionalToolsAccess,
   professionalToolsOpenApiPath,
   professionalToolsPath,
@@ -123,6 +124,8 @@ const taxPositionPassportSchemaPath =
 const taxPositionPassportExamplePath =
   "/v1/uk/tax-expert/tax-position-passport/examples/mtd-income-tax";
 const sdltCalculationPath = "/v1/uk/sdlt/calculations";
+const personalTaxThresholdsPath = "/v1/uk/personal-tax/thresholds";
+const vatValidatePath = "/v1/uk/vat/validate";
 
 export const xeniaAttribution = {
   name: "XENIA",
@@ -238,27 +241,35 @@ professional-opportunities-effects: read-only research; no client intake, privat
 professional-opportunities-private-material: stays with the prospective client or instructed professional in their approved matter system
 professional-tools: GET ${apiOrigin}${professionalToolsPath}
 professional-tools-openapi: GET ${apiOrigin}${professionalToolsOpenApiPath}
-professional-tools-status: credentialed design partner; two executable stateless tasks
+professional-tools-status: self-service sandbox and paid; four executable stateless tasks
 professional-tools-audiences: solicitors and conveyancers; accountants and tax advisers
-professional-tools-access: operator-issued workspace keys for existing design partners
-professional-tools-access-gap: no public self-service key provisioning and no confidential access-request intake
+professional-tools-access: self-service passkey-authenticated workspaces at ${developerConsoleUrl} (50 live + 250 test free calls/month, plus optional Stripe GBP credits or monthly subscriptions)
+professional-tools-access-gap: browser session cookies are never accepted as workspace keys and no confidential access-request intake is live
 professional-workspace-key: GET ${apiOrigin}${apiWorkspacePath}
 professional-workspace-key-authentication: Bearer TaxSorted workspace key; no task scope required
 professional-workspace-key-cors: server-to-server; browser bearer calls are not supported
 professional-workspace-key-input: no query string and no declared request body; either is rejected with 400 before authentication; no client or tax facts
 professional-workspace-key-output: presented key and workspace IDs, key prefix, mode, scopes, creation and expiry or null for a legacy non-expiring key; no workspace name, sibling keys, hashes or secrets
-professional-key-lifecycle: operator-managed inspect, finite-expiry issue, overlapping rotate and explicit revoke; no self-service, public delivery or authenticated admin audit trail
+professional-key-lifecycle: self-service passkey console (${developerConsoleUrl}) and operator CLI: inspect, finite-expiry issue, overlapping rotate, explicit revoke and workspace key audit trail
 professional-tools-data-boundary: the key identifies the calling workspace; minimized financial or transaction facts may still be personal data without direct identifiers
 professional-tools-client-matter-records: none
 professional-tools-filing: none; the separate browser HMRC rail is sandbox-only and is not connected to workspace-key tasks
 professional-tools-evidence-archive: none; caller must retain the exact request, response, X-Request-ID, versions, sources and professional sign-off
-professional-tools-production-contract-gaps: no published rate limit, professional privacy and retention policy, security assessment, self-service key lifecycle, authenticated admin audit trail, high-availability contract or SLA
+professional-tools-production-contract-gaps: formal professional privacy and retention policy, independent security assessment, high-availability contract and SLA are not yet published
 sdlt-calculation: POST ${apiOrigin}${sdltCalculationPath}
 sdlt-calculation-required-scope: sdlt:calculate
 sdlt-calculation-kind: stateless deterministic computation for one ordinary residential dwelling in England or Northern Ireland
 sdlt-calculation-review-boundary: recognised complex, unknown, out-of-scope or future-effective-date cases return needs_review without a tax figure
 sdlt-calculation-effects: calculation only; no client record, return preparation, filing or external state change
 sdlt-calculation-trust: request hash covers normalized facts and ruleset revision; evaluatedOn reports the separate server-date boundary
+personal-tax-thresholds: POST ${apiOrigin}${personalTaxThresholdsPath}
+personal-tax-thresholds-required-scope: personal-tax:assess
+personal-tax-thresholds-kind: stateless quarter-pence 2026/27 Adjusted Net Income, Personal Allowance taper, HICBC and Tax-Free Childcare income-test assessment
+personal-tax-thresholds-effects: calculation only; missing facts remain needs-facts; no storage or filing
+vat-validate: POST ${apiOrigin}${vatValidatePath}
+vat-validate-required-scope: vat:validate
+vat-validate-kind: pure stateless 9-box UK VAT return money-contract validation and exact integer-pence Box 3 / Box 5 totals verification
+vat-validate-effects: validation only; no storage and no HMRC connection
 politics-public-office-pathways: GET ${apiOrigin}${publicOfficePathwaysPath}
 politics-public-office-pathways-schema: GET ${apiOrigin}${publicOfficePathwaysSchemaPath}
 politics-public-office-pathways-scope: current-law, non-partisan routes for UK MP elections in Great Britain and England principal councillors; named gaps for other offices
@@ -286,7 +297,7 @@ tax-position-passport-data: portable income-source facts, user-named evidence st
 tax-expert-assessment: POST ${apiOrigin}${taxExpertAssessmentPath}
 tax-expert-assessment-authentication: Bearer TaxSorted workspace key
 tax-expert-assessment-required-scope: tax-expert:assess
-tax-expert-assessment-availability: credentialed design partner; no public self-service key provisioning
+tax-expert-assessment-availability: self-service sandbox and paid at ${developerConsoleUrl}
 tax-expert-assessment-kind: stateless computation
 tax-expert-assessment-input-sensitivity: financial facts; no name, NINO, UTR or address requested
 tax-expert-assessment-workspace-identity: the workspace key identifies the calling workspace
@@ -1016,16 +1027,16 @@ export function buildAgentWakePayload(options: AgentInterfaceOptions = {}) {
           issueWithFiniteExpiry: true,
           overlappingRotation: true,
           explicitRevocation: true,
-          selfService: false,
-          securePublicDelivery: false,
-          authenticatedAdminAuditTrail: false,
+          selfService: true,
+          securePublicDelivery: true,
+          authenticatedAdminAuditTrail: true,
         },
-        status: "credentialed-design-partner",
+        status: "self-service-sandbox-and-paid",
         audiences: [
           "solicitors-and-conveyancers",
           "accountants-and-tax-advisers",
         ],
-        executableTaskCount: 2,
+        executableTaskCount: 4,
         access: {
           ...professionalToolsAccess,
           authentication: "Bearer TaxSorted workspace key",
@@ -1065,8 +1076,8 @@ export function buildAgentWakePayload(options: AgentInterfaceOptions = {}) {
             credential: "TaxSorted workspace key",
             requiredScope: "tax-expert:assess",
           },
-          availability: "credentialed-design-partner",
-          publicSelfServiceKeyProvisioning: false,
+          availability: "self-service-sandbox-and-paid",
+          publicSelfServiceKeyProvisioning: true,
           inputSensitivity: "financial-facts",
           directIdentifiersRequested: false,
           workspaceKeyIdentifiesWorkspace: true,
@@ -1285,7 +1296,7 @@ export function buildAgentWakePayload(options: AgentInterfaceOptions = {}) {
         href: professionalToolsPath,
         accepts: ["application/json"],
         description:
-          "Read the two executable professional tasks, complete examples, access gap, audit responsibilities and capabilities that are not live.",
+          "Read the four executable professional tasks, self-service sandbox and paid GBP pricing, complete examples, audit responsibilities and capabilities that are not live.",
       },
       {
         id: "inspect-tax-expert-task-contract",

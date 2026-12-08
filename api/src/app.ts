@@ -18,6 +18,8 @@ import { vat } from "./routes/vat.js";
 import { itsa } from "./routes/itsa.js";
 import { itsaSubmit } from "./routes/itsa-submit.js";
 import { account } from "./routes/account.js";
+import { createDeveloperConsoleRoutes } from "./routes/developer-console.js";
+import { createStripeWebhookRoutes } from "./routes/stripe-webhook.js";
 import { createAccountingRoutes } from "./routes/accounting.js";
 import { createUkPoliticsRoutes } from "./routes/uk-politics.js";
 import { createOpenDataRoutes } from "./routes/open-data.js";
@@ -190,6 +192,13 @@ export function createApp() {
   // Register them before the explicit browser-session allowlist below.
   registerDeveloperApi(app, config.apiOrigin);
 
+  // Stripe webhooks authenticate via raw-body HMAC signatures and never open
+  // browser sessions or enforce browser Origin headers.
+  app.route(
+    "/v1/webhooks/stripe",
+    createStripeWebhookRoutes({ stripe: config.developerBilling.stripe }),
+  );
+
   // Browser identity belongs only to these existing human-facing route trees.
   // A new public or machine route therefore cannot start setting cookies merely
   // because its path happens to begin with /v1.
@@ -201,6 +210,7 @@ export function createApp() {
     "/v1/itsa",
     "/v1/account",
     "/v1/accounting",
+    "/v1/developer",
   ]) {
     // Hono's trailing wildcard includes the exact base as well as descendants.
     // Register once so a root request cannot create/refresh two sessions.
@@ -212,6 +222,14 @@ export function createApp() {
   app.route("/v1/itsa", itsa);
   app.route("/v1/itsa", itsaSubmit);
   app.route("/v1/account", account);
+  app.route(
+    "/v1/developer",
+    createDeveloperConsoleRoutes({
+      selfServiceKeysEnabled: config.developerBilling.selfServiceKeysEnabled,
+      appOrigin: config.appOrigin,
+      stripe: config.developerBilling.stripe,
+    }),
+  );
   app.route(
     "/v1/accounting",
     createAccountingRoutes({

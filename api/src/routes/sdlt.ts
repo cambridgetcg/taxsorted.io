@@ -7,6 +7,7 @@ import {
 } from "@taxsorted/engine/uk/sdlt";
 import { sdltCalculationRequestExample } from "../professional-tools-examples.js";
 import {
+  developerConsoleUrl,
   professionalAuthenticationResponseHeaders,
   professionalTaskResponseHeaders,
 } from "../professional-tools-contract.js";
@@ -189,10 +190,20 @@ const ErrorSchema = z
     message: z.string(),
     requestId: z.string().optional(),
     requiredScope: z.string().optional(),
+    pricing: z
+      .object({
+        currency: z.literal("GBP"),
+        sandboxFreeMonthlyLiveCalls: z.number().int().positive(),
+        sandboxFreeMonthlyTestCalls: z.number().int().positive(),
+        paygUnitPricePence: z.number().int().positive().optional(),
+        consoleUrl: z.string().url(),
+      })
+      .optional(),
     access: z
       .object({
-        availability: z.literal("credentialed-design-partner"),
-        publicSelfServiceKeyProvisioning: z.literal(false),
+        availability: z.literal("self-service-sandbox-and-paid"),
+        publicSelfServiceKeyProvisioning: z.literal(true),
+        selfServiceConsoleUrl: z.literal(developerConsoleUrl),
         confidentialAccessRequestIntake: z.literal(false),
         browserAccountProvidesWorkspaceKey: z.literal(false),
         workspaceKeyIdentifiesCallingWorkspace: z.literal(true),
@@ -214,6 +225,7 @@ const ErrorSchema = z
       .array(z.object({ path: z.string(), code: z.string(), message: z.string() }))
       .optional(),
   })
+  .passthrough()
   .openapi("ApiError");
 
 const calculateRoute = createRoute({
@@ -285,6 +297,11 @@ const calculateRoute = createRoute({
     },
     422: {
       description: "The JSON shape is invalid.",
+      headers: professionalTaskResponseHeaders,
+      content: { "application/json": { schema: ErrorSchema } },
+    },
+    429: {
+      description: "Workspace rate limit, monthly included allowance, credit balance or spend cap exhausted.",
       headers: professionalTaskResponseHeaders,
       content: { "application/json": { schema: ErrorSchema } },
     },

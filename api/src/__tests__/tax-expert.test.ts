@@ -526,10 +526,16 @@ describe("UK tax expert API", () => {
     expect(await missing.json()).toMatchObject({
       requiredScope: "tax-expert:assess",
       access: {
-        publicSelfServiceKeyProvisioning: false,
+        publicSelfServiceKeyProvisioning: true,
+        selfServiceConsoleUrl: "https://taxsorted.io/developers",
         confidentialAccessRequestIntake: false,
       },
+      pricing: {
+        currency: "GBP",
+        paygUnitPricePence: 5,
+      },
       nextActions: expect.arrayContaining([
+        expect.objectContaining({ id: "get-free-api-key" }),
         expect.objectContaining({ href: "/v1/uk/professional-tools" }),
       ]),
     });
