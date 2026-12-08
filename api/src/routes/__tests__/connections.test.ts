@@ -41,24 +41,80 @@ function productionEnv() {
     whole-module mocks elsewhere in this suite. */
 function fakeConnectionsDb() {
   const rows: Record<string, unknown>[] = [];
+  const events: Record<string, unknown>[] = [];
+  let nextGen = 2;
   function sql(strings: TemplateStringsArray, ...values: unknown[]) {
     const text = strings.join("?").toLowerCase();
     if (text.includes("insert into hmrc_connections")) {
-      const [entityId, rail, hmrcEnv, access, refresh, expiresAt, scope] = values as string[];
+      const [entityId, rail, hmrcEnv, taxpayerId, access, refresh, expiresAt, scope] = values as [
+        string,
+        string,
+        string,
+        string | null,
+        string,
+        string,
+        Date,
+        string,
+      ];
       const existing = rows.find((r) => r.entity_id === entityId && r.rail === rail);
+      const generation = nextGen++;
       const patch = {
         entity_id: entityId,
         rail,
         hmrc_env: hmrcEnv,
+        taxpayer_id: taxpayerId ?? (existing?.taxpayer_id as string | null) ?? null,
         access_token_enc: access,
         refresh_token_enc: refresh,
         expires_at: expiresAt,
         scope,
         connected_at: new Date(),
+        grant_generation: generation,
+        lifecycle_state: "active",
+        operation_id: null,
+        operation_kind: null,
+        operation_expires_at: null,
+        updated_at: new Date(),
       };
       if (existing) Object.assign(existing, patch);
       else rows.push({ id: `row-${rows.length + 1}`, ...patch });
+      return Promise.resolve([{ grant_generation: generation, taxpayer_id: patch.taxpayer_id }]);
+    }
+    if (text.includes("insert into hmrc_grant_events")) {
+      const [
+        entityId,
+        rail,
+        hmrcEnv,
+        taxpayerId,
+        grantGeneration,
+        eventType,
+        operationId,
+        revocationStatus,
+        errorSummary,
+      ] = values;
+      events.push({
+        entity_id: entityId,
+        rail,
+        hmrc_env: hmrcEnv,
+        taxpayer_id: taxpayerId,
+        grant_generation: grantGeneration,
+        event_type: eventType,
+        operation_id: operationId,
+        revocation_status: revocationStatus,
+        error_summary: errorSummary,
+      });
       return Promise.resolve([]);
+    }
+    if (text.includes("update hmrc_connections") && text.includes("lifecycle_state = 'disconnecting'")) {
+      const [operationId, leaseExpiresAt, entityId, rail] = values as [string, Date, string, string];
+      const row = rows.find((r) => r.entity_id === entityId && r.rail === rail);
+      if (!row) return Promise.resolve([]);
+      row.lifecycle_state = "disconnecting";
+      row.grant_generation = nextGen++;
+      row.operation_id = operationId;
+      row.operation_kind = "disconnect";
+      row.operation_expires_at = leaseExpiresAt;
+      row.updated_at = new Date();
+      return Promise.resolve([{ ...row }]);
     }
     if (text.includes("select * from hmrc_connections") && text.includes("and rail")) {
       const [entityId, rail] = values as string[];
@@ -70,14 +126,25 @@ function fakeConnectionsDb() {
       return Promise.resolve(rows.filter((r) => r.entity_id === entityId));
     }
     if (text.includes("delete from hmrc_connections")) {
-      const [entityId, rail] = values as string[];
-      const index = rows.findIndex((r) => r.entity_id === entityId && r.rail === rail);
+      const [entityId, rail, grantGen, operationId] = values as [
+        string,
+        string,
+        number | undefined,
+        string | undefined,
+      ];
+      const index = rows.findIndex(
+        (r) =>
+          r.entity_id === entityId &&
+          r.rail === rail &&
+          (grantGen === undefined || r.grant_generation === grantGen) &&
+          (operationId === undefined || r.operation_id === operationId),
+      );
       if (index >= 0) rows.splice(index, 1);
       return Promise.resolve([]);
     }
     throw new Error(`fakeConnectionsDb: unrecognized query — ${text}`);
   }
-  return { sql, rows };
+  return { sql, rows, events };
 }
 
 describe("the VAT/ITSA collision regression", () => {

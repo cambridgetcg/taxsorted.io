@@ -42,10 +42,127 @@ function mockEntity() {
     makes within the test, the way real Postgres would across one session. */
 function fakeReceiptsDb() {
   const rows: Array<Record<string, unknown>> = [];
+  const intents: Array<Record<string, unknown>> = [];
+  const attempts: Array<Record<string, unknown>> = [];
   let nextId = 1;
+  let nextIntentId = 1;
+  let nextAttemptId = 1;
   let seq = 0;
+  const unwrap = (v: unknown) =>
+    v && typeof v === "object" && "__json" in (v as Record<string, unknown>)
+      ? (v as { __json: unknown }).__json
+      : v;
+
   function sql(strings: TemplateStringsArray, ...values: unknown[]) {
     const text = strings.join("?").toLowerCase();
+    if (text.includes("select * from hmrc_submission_intents") && text.includes("rail = 'itsa'")) {
+      const [entityId, hmrcEnv, taxYear, periodEnd, businessId] = values as string[];
+      const matching = intents
+        .filter(
+          (i) =>
+            i.entity_id === entityId &&
+            i.rail === "itsa" &&
+            i.hmrc_env === hmrcEnv &&
+            i.tax_year === taxYear &&
+            i.period_key === periodEnd &&
+            i.business_id === businessId,
+        )
+        .sort((a, b) => Number(b.revision_number) - Number(a.revision_number));
+      return Promise.resolve(matching.length > 0 ? [matching[0]] : []);
+    }
+    if (text.includes("insert into hmrc_submission_intents")) {
+      const [
+        entityId,
+        hmrcEnv,
+        nino,
+        periodEnd,
+        taxYear,
+        businessId,
+        typeOfBusiness,
+        quarterIndex,
+        revisionNumber,
+        priorIntentId,
+        approvedPayload,
+        payloadSha256,
+        operationId,
+        leaseExpiresAt,
+      ] = values;
+      const intent = {
+        id: `intent-${nextIntentId++}`,
+        entity_id: entityId,
+        rail: "itsa",
+        hmrc_env: hmrcEnv,
+        taxpayer_id: nino,
+        period_key: periodEnd,
+        tax_year: taxYear,
+        business_id: businessId,
+        type_of_business: typeOfBusiness,
+        quarter_index: quarterIndex,
+        revision_number: revisionNumber,
+        prior_intent_id: priorIntentId,
+        approved_payload: unwrap(approvedPayload),
+        payload_sha256: payloadSha256,
+        status: "sending",
+        active_operation_id: operationId,
+        operation_expires_at: leaseExpiresAt,
+        hmrc_correlation_id: null,
+        authority_response: null,
+        failure_code: null,
+        failure_message: null,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+      intents.push(intent);
+      return Promise.resolve([{ id: intent.id }]);
+    }
+    if (text.includes("insert into hmrc_submission_attempts")) {
+      const [intentId, operationId, requestPath] = values;
+      const attempt = {
+        id: `attempt-${nextAttemptId++}`,
+        intent_id: intentId,
+        attempt_number: 1,
+        operation_id: operationId,
+        status: "sending",
+        request_path: requestPath,
+      };
+      attempts.push(attempt);
+      return Promise.resolve([{ id: attempt.id }]);
+    }
+    if (text.includes("update hmrc_submission_attempts")) {
+      const [status, outcomeCategory, httpStatus, corrId, authResp, errCode, errMsg, attemptId] = values;
+      const attempt = attempts.find((a) => a.id === attemptId);
+      if (attempt) {
+        Object.assign(attempt, {
+          status,
+          outcome_category: outcomeCategory,
+          http_status: httpStatus,
+          hmrc_correlation_id: corrId,
+          authority_response: unwrap(authResp),
+          error_code: errCode,
+          error_message: errMsg,
+        });
+      }
+      return Promise.resolve([]);
+    }
+    if (text.includes("update hmrc_submission_intents")) {
+      const [status, corrId, authResp, errCode, errMsg, intentId, operationId] = values;
+      const intent = intents.find(
+        (i) => i.id === intentId && i.active_operation_id === operationId,
+      );
+      if (intent) {
+        Object.assign(intent, {
+          status,
+          active_operation_id: null,
+          operation_expires_at: null,
+          hmrc_correlation_id: corrId ?? intent.hmrc_correlation_id,
+          authority_response: authResp !== null ? unwrap(authResp) : intent.authority_response,
+          failure_code: errCode,
+          failure_message: errMsg,
+          updated_at: new Date().toISOString(),
+        });
+      }
+      return Promise.resolve([]);
+    }
     if (text.includes("insert into itsa_receipts")) {
       const [entityId, taxYear, quarterIndex, periodEnd, businessId, typeOfBusiness, correlationId, payloadSummary] =
         values as [string, string, number, string, string, string, string | null, { __json: unknown }];
@@ -56,9 +173,7 @@ function fakeReceiptsDb() {
           r.period_end === periodEnd &&
           r.business_id === businessId
       );
-      const summary = payloadSummary && typeof payloadSummary === "object" && "__json" in payloadSummary
-        ? (payloadSummary as { __json: unknown }).__json
-        : payloadSummary;
+      const summary = unwrap(payloadSummary);
       if (existing) {
         existing.quarter_index = quarterIndex;
         existing.type_of_business = typeOfBusiness;

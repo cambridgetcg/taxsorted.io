@@ -1,10 +1,10 @@
 // The first ITSA WRITE path: business discovery (Business Details API v2.0)
 // and the quarterly cumulative period summary PUT (Self-Employment Business
-// API v5.0 / Property Business API v6.0), plus the receipts store. Money
-// leaves this device as category totals only — HMRC never sees an
-// individual record (see the plan's self-review notes) — and every figure
-// crosses from our integer pence into HMRC's decimal pounds exactly once,
-// right here, never as float arithmetic.
+// API v5.0 / Property Business API v6.0), plus durable revision-linked intents
+// (PG-08) and the receipts store. Money leaves this device as category totals
+// only — HMRC never sees an individual record — and every figure crosses from
+// our integer pence into HMRC's decimal pounds exactly once, right here, never
+// as float arithmetic.
 //
 // Wire shapes are pinned against the live OAS, not guessed:
 //   - business-details-api v2.0: resources/public/api/conf/2.0/list.yaml
@@ -13,16 +13,6 @@
 //     + schemas/createAmendCumulativePeriodSummary/request.json
 //   - property-business-api v6.0: uk_property_cumulative_summary_create_or_amend.yaml
 //     + schemas/uk_property_cumulative_summary_create_and_amend/def1/request.json
-// (full URLs recorded in the task report). The property v6 shape is NOT what
-// the self-employment shape would suggest by analogy — top-level
-// fromDate/toDate (not a nested periodDates object) and income/expenses
-// nested one level deeper under `ukProperty` (not top-level periodIncome/
-// periodExpenses) — which is exactly the ambiguity the engine's categories.ts
-// CAVEAT flagged as unverified. The leaf field names the engine already uses
-// (periodAmount, otherIncome, premisesRunningCosts, residentialFinancialCost,
-// …) turned out to match the wire one-for-one; only the envelope differs.
-// That envelope difference is owned entirely by this file — the engine's
-// category keys stay exactly as they are.
 
 import { Hono } from "hono";
 import { z } from "zod";
@@ -31,8 +21,15 @@ import { sql } from "../db.js";
 import { config } from "../config.js";
 import { ownedEntity } from "../session.js";
 import { fraudHeaders } from "../fraud.js";
-import { hmrcRequest } from "../hmrc.js";
+import { hmrcRequest, HmrcError } from "../hmrc.js";
 import { hmrcFail } from "../hmrc-fail.js";
+import {
+  beginItsaSubmissionIntent,
+  classifyHmrcSubmissionError,
+  listSubmissionIntents,
+  recordSubmissionOutcome,
+  type SubmissionIntentRecord,
+} from "../hmrc-submission-store.js";
 
 interface EntityRow {
   id: string;
@@ -99,6 +96,7 @@ itsaSubmit.get("/:id/businesses", async (c) => {
     const data = await hmrcRequest<ListBusinessesResponse>({
       entityId: entity.id,
       rail: "itsa",
+      taxpayerId: entity.nino,
       path: `/individuals/business/details/${entity.nino}/list`,
       accept: ACCEPT_BUSINESS_DETAILS,
       fraud: fraudHeaders(c),
@@ -145,10 +143,6 @@ const QuarterlyUpdate = z.object({
 const ACCEPT_SE = "application/vnd.hmrc.5.0+json";
 const ACCEPT_PROPERTY = "application/vnd.hmrc.6.0+json";
 
-/** Every wire key `categoriesFor` will accept for a source — the itemised
-    set (includes alwaysSeparate fields like residentialFinancialCost) union
-    the consolidated-reporting set (adds the single `consolidatedExpenses`
-    key). */
 function validKeysFor(source: SourceType): Set<string> {
   const keys = new Set<string>();
   for (const def of categoriesFor(source)) keys.add(def.key);
@@ -156,17 +150,6 @@ function validKeysFor(source: SourceType): Set<string> {
   return keys;
 }
 
-/** Per-key sign permissions, transcribed from the fetched OAS schemas' own
-    `minimum` values — NOT derived from any engine concept, because the wire
-    contract is HMRC's to define:
-      - self-employment v5.0: every periodExpenses field (incl.
-        consolidatedExpenses) has minimum -99999999999.99 — negatives allowed
-        (a negative expense is a real bookkeeping event, e.g. a refund
-        exceeding the period's costs). All periodIncome fields: minimum 0.
-      - uk-property v6.0: expenses allow negatives EXCEPT
-        residentialFinancialCost and residentialFinancialCostsCarriedForward
-        (both minimum 0 — they feed the Section 24 tax credit and can't be
-        negative). All income fields: minimum 0. */
 const NEGATIVE_ALLOWED: Record<SourceType, Set<string>> = {
   "self-employment": new Set([
     "consolidatedExpenses",
@@ -201,16 +184,6 @@ const NEGATIVE_ALLOWED: Record<SourceType, Set<string>> = {
 type Split = { income: Record<string, number>; expense: Record<string, number> };
 type SplitError = { error: string; message: string; key: string };
 
-/** Splits totals (pence) into HMRC's income/expense buckets (pounds),
-    validating every key and value against the engine's category definitions
-    and the OAS's sign rules first. Also enforces HMRC's
-    RULE_BOTH_EXPENSES_SUPPLIED here, before any network call:
-    consolidatedExpenses is mutually exclusive with every itemised expense —
-    except, for uk-property, the alwaysSeparate fields
-    (residentialFinancialCost, residentialFinancialCostsCarriedForward),
-    which the v6 schema explicitly says CAN be submitted alongside
-    consolidatedExpenses. The engine's alwaysSeparate flag marks exactly
-    those two fields, so it doubles as the carve-out test. */
 function splitTotals(totals: Record<string, number>, source: SourceType): Split | SplitError {
   const valid = validKeysFor(source);
   const income: Record<string, number> = {};
@@ -235,8 +208,6 @@ function splitTotals(totals: Record<string, number>, source: SourceType): Split 
     else expense[key] = pounds;
   }
 
-  // Consolidated vs itemised exclusivity (RULE_BOTH_EXPENSES_SUPPLIED),
-  // caught here instead of letting HMRC 400 it.
   if ("consolidatedExpenses" in expense) {
     const clash = Object.keys(expense).find((key) => {
       if (key === "consolidatedExpenses") return false;
@@ -253,17 +224,6 @@ function splitTotals(totals: Record<string, number>, source: SourceType): Split 
   return { income, expense };
 }
 
-/** HMRC's SE doc, verbatim: "Submissions must include values for income and
-    expenses, even if the values are zero. For example, if there is no income
-    for the period, submit a periodIncome object with 'turnover' and 'other'
-    values of zero." So both buckets are ALWAYS emitted, zero-filled across
-    every category the source defines — one-sided quarters (expenses-only
-    startups, income-only between-tenants landlords) still send complete
-    objects. Expense zero-fill respects the reporting mode: consolidated mode
-    sends only what the caller sent (consolidatedExpenses + any alwaysSeparate
-    fields — zero-filling itemised keys there would trip
-    RULE_BOTH_EXPENSES_SUPPLIED); itemised mode (including the
-    nothing-sent-at-all default) zero-fills the full itemised set. */
 function zeroFilled(split: Split, source: SourceType): Split {
   const income: Record<string, number> = {};
   for (const def of categoriesFor(source)) {
@@ -302,11 +262,6 @@ function propertyBody(quarter: { cumulativeStart: string; periodEnd: string }, {
 
 itsaSubmit.post("/:id/quarterly-update", async (c) => {
   const entity = c.get("itsaEntity");
-  // Live HMRC needs a real account behind it — sandbox stays anonymous-capable.
-  // (Presently shadowed by the file-level sandbox-only gate above, same as
-  // connect.ts's itsa-rail branch: ITSA has no production door at all yet.
-  // Kept in place so the day HMRC recognition lands, this route is already
-  // wired for parity with vat.ts/connect.ts — zero extra work needed then.)
   if (config.hmrc.env === "production" && !c.get("userId")) {
     return c.json(
       { error: "account_needed", message: "Sign in with a passkey to file for real." },
@@ -318,6 +273,7 @@ itsaSubmit.post("/:id/quarterly-update", async (c) => {
     return c.json(
       {
         error: "invalid_request",
+        deliveryOutcome: "validation_failed",
         message: parsed.error.issues[0]?.message ?? "That quarterly update is not valid.",
         issues: parsed.error.issues,
       },
@@ -326,14 +282,12 @@ itsaSubmit.post("/:id/quarterly-update", async (c) => {
   }
   const { taxYear, businessId, typeOfBusiness, quarterIndex, election, totals } = parsed.data;
 
-  // Validate every total BEFORE any HMRC call — an unknown category or a
-  // negative/non-integer pence value never reaches the network.
+  // Validate every total BEFORE any DB intent or HMRC call.
   const split = splitTotals(totals, typeOfBusiness);
-  if ("error" in split) return c.json(split, 422);
+  if ("error" in split) {
+    return c.json({ ...split, deliveryOutcome: "validation_failed" }, 422);
+  }
 
-  // The regex-validated taxYear string satisfies TaxYear's template-literal
-  // shape at runtime; the cast just tells the compiler what the regex
-  // already guaranteed (same pattern vat.ts uses for its parsed body).
   const quarter = quartersFor(taxYear as TaxYear, election)[quarterIndex - 1];
   const path =
     typeOfBusiness === "self-employment"
@@ -343,12 +297,69 @@ itsaSubmit.post("/:id/quarterly-update", async (c) => {
   const buckets = zeroFilled(split, typeOfBusiness);
   const body =
     typeOfBusiness === "self-employment" ? seBody(quarter, buckets) : propertyBody(quarter, buckets);
+  const approvedSnapshot = { totals, wirePayload: body };
+
+  // PG-08: persist immutable revision-linked intent + attempt BEFORE calling HMRC.
+  const started = await beginItsaSubmissionIntent({
+    entityId: entity.id,
+    hmrcEnv: config.hmrc.env,
+    nino: entity.nino,
+    taxYear,
+    periodEnd: quarter.periodEnd,
+    businessId,
+    typeOfBusiness,
+    quarterIndex,
+    approvedPayload: approvedSnapshot,
+    requestPath: path,
+  });
+
+  if (started.kind === "conflict") {
+    if (started.reason === "accepted_unrecorded") {
+      return c.json(
+        {
+          error: "accepted_unrecorded",
+          deliveryOutcome: "accepted_unrecorded",
+          intentId: started.intent.id,
+          revisionNumber: started.intent.revision_number,
+          hmrcCorrelationId: started.intent.hmrc_correlation_id ?? null,
+          message:
+            "HMRC accepted the prior quarterly update revision but receipt persistence failed — check HMRC status before submitting another update.",
+        },
+        409
+      );
+    }
+    if (started.reason === "delivery_unknown") {
+      return c.json(
+        {
+          error: "delivery_unknown",
+          deliveryOutcome: "delivery_unknown",
+          intentId: started.intent.id,
+          revisionNumber: started.intent.revision_number,
+          hmrcCorrelationId: started.intent.hmrc_correlation_id ?? null,
+          message:
+            "A prior quarterly update revision has an unknown delivery outcome — verify with HMRC before submitting again.",
+        },
+        409
+      );
+    }
+    return c.json(
+      {
+        error: "submission_in_progress",
+        deliveryOutcome: "delivery_unknown",
+        intentId: started.intent.id,
+        revisionNumber: started.intent.revision_number,
+        message: "A quarterly update submission for this period is already in progress.",
+      },
+      409
+    );
+  }
 
   let correlationId: string | null = null;
   try {
     const result = await hmrcRequest<{ _correlationId?: string }>({
       entityId: entity.id,
       rail: "itsa",
+      taxpayerId: entity.nino,
       path,
       method: "PUT",
       body,
@@ -358,34 +369,57 @@ itsaSubmit.post("/:id/quarterly-update", async (c) => {
     });
     correlationId = result?._correlationId ?? null;
   } catch (e) {
-    // Includes HMRC's insufficient-scope 403 for connections consented
-    // before write:self-assessment landed — hmrcFail passes the HMRC error
-    // body through as `detail` in sandbox, so the fix ("disconnect and
-    // reconnect", see RUNBOOK) diagnoses itself.
-    return hmrcFail(c, e);
+    const classified = classifyHmrcSubmissionError(e);
+    await recordSubmissionOutcome({
+      intentId: started.intentId,
+      attemptId: started.attemptId,
+      operationId: started.operationId,
+      status: classified.intentStatus,
+      outcomeCategory: classified.outcome,
+      httpStatus: classified.httpStatus,
+      hmrcCorrelationId: classified.correlationId,
+      authorityResponse: e instanceof HmrcError ? e.body : undefined,
+      errorCode: classified.code,
+      errorMessage: classified.message,
+    }).catch(() => {});
+
+    if (e instanceof HmrcError) {
+      return hmrcFail(c, e, {
+        deliveryOutcome: classified.outcome,
+        intentId: started.intentId,
+        attemptId: started.attemptId,
+        revisionNumber: started.revisionNumber,
+      });
+    }
+    return c.json(
+      {
+        error: "delivery_unknown",
+        deliveryOutcome: "delivery_unknown",
+        intentId: started.intentId,
+        attemptId: started.attemptId,
+        revisionNumber: started.revisionNumber,
+        message:
+          "Delivery to HMRC could not be confirmed — do not resubmit blindly; check HMRC obligations first.",
+      },
+      502
+    );
   }
 
   // From here the submission EXISTS at HMRC regardless of what happens to
   // our receipt write — so the correlation id (the only trace HMRC gives
   // back) is preserved in the server log BEFORE we touch the database.
   console.log(
-    `hmrc accepted quarterly update: entity=${entity.id} business=${businessId} taxYear=${taxYear} quarter=${quarterIndex} periodEnd=${quarter.periodEnd} correlationId=${correlationId ?? "none"}`
+    `hmrc accepted quarterly update: entity=${entity.id} business=${businessId} taxYear=${taxYear} quarter=${quarterIndex} periodEnd=${quarter.periodEnd} revision=${started.revisionNumber} correlationId=${correlationId ?? "none"}`
   );
 
   try {
-    // Cumulative correction model, not a once-only receipt: resubmitting the
-    // same (entity, taxYear, periodEnd, businessId) UPDATES the row — a
-    // single atomic upsert, so a concurrent resubmit can never produce a
-    // second row for the same key (Postgres resolves the conflict inside
-    // the one statement; there is no separate insert-then-catch-23505 step
-    // for this path to race on).
     const [row] = await sql`
       insert into itsa_receipts
         (entity_id, tax_year, quarter_index, period_end, business_id, type_of_business,
          hmrc_correlation_id, payload_summary)
       values
         (${entity.id}, ${taxYear}, ${quarterIndex}, ${quarter.periodEnd}, ${businessId}, ${typeOfBusiness},
-         ${correlationId}, ${sql.json({ totals, wirePayload: body } as never)})
+         ${correlationId}, ${sql.json(approvedSnapshot as never)})
       on conflict (entity_id, tax_year, period_end, business_id) do update set
         quarter_index = excluded.quarter_index,
         type_of_business = excluded.type_of_business,
@@ -396,18 +430,50 @@ itsaSubmit.post("/:id/quarterly-update", async (c) => {
       returning id, tax_year, quarter_index, period_end, business_id, type_of_business,
                 submitted_at, superseded_count, hmrc_correlation_id
     `;
-    return c.json({ receipt: toReceipt(row) }, 201);
+    await recordSubmissionOutcome({
+      intentId: started.intentId,
+      attemptId: started.attemptId,
+      operationId: started.operationId,
+      status: "accepted",
+      outcomeCategory: "accepted",
+      httpStatus: 204,
+      hmrcCorrelationId: correlationId,
+      authorityResponse: { accepted: true, correlationId },
+    }).catch(() => {});
+    return c.json(
+      {
+        receipt: toReceipt(row),
+        deliveryOutcome: "accepted",
+        intentId: started.intentId,
+        attemptId: started.attemptId,
+        revisionNumber: started.revisionNumber,
+        priorIntentId: started.priorIntentId,
+      },
+      201
+    );
   } catch (e) {
-    // The narrow, honest failure window: HMRC said yes, our receipt write
-    // said no. Never pretend the submission failed (it didn't), never
-    // invite a blind resubmit (cumulative PUTs are idempotent-ish but the
-    // user should check state first, not spray).
     console.error(
       `receipt write failed AFTER successful HMRC submission: entity=${entity.id} business=${businessId} taxYear=${taxYear} quarter=${quarterIndex} periodEnd=${quarter.periodEnd} correlationId=${correlationId ?? "none"} — ${(e as Error).message}`
     );
+    await recordSubmissionOutcome({
+      intentId: started.intentId,
+      attemptId: started.attemptId,
+      operationId: started.operationId,
+      status: "accepted_unrecorded",
+      outcomeCategory: "accepted_unrecorded",
+      httpStatus: 204,
+      hmrcCorrelationId: correlationId,
+      authorityResponse: { accepted: true, correlationId },
+      errorCode: "receipt_write_failed",
+      errorMessage: (e as Error).message,
+    }).catch(() => {});
     return c.json(
       {
         error: "receipt_write_failed",
+        deliveryOutcome: "accepted_unrecorded",
+        intentId: started.intentId,
+        attemptId: started.attemptId,
+        revisionNumber: started.revisionNumber,
         message:
           "HMRC accepted the submission but we could not record the receipt — do not resubmit blindly; refresh to check.",
         hmrcCorrelationId: correlationId,
@@ -431,6 +497,15 @@ itsaSubmit.get("/:id/receipts", async (c) => {
   return c.json({ receipts: rows.map(toReceipt) });
 });
 
+// ---------------------------------------------------------------------------
+// GET /:id/revisions — immutable PG-08 history of approved ITSA revisions.
+// ---------------------------------------------------------------------------
+itsaSubmit.get("/:id/revisions", async (c) => {
+  const entity = c.get("itsaEntity");
+  const intents = await listSubmissionIntents(entity.id, "itsa");
+  return c.json({ revisions: intents.map(toRevisionSummary) });
+});
+
 function toReceipt(row: Record<string, unknown>) {
   return {
     id: row.id,
@@ -442,5 +517,24 @@ function toReceipt(row: Record<string, unknown>) {
     submittedAt: row.submitted_at,
     supersededCount: row.superseded_count,
     hmrcCorrelationId: row.hmrc_correlation_id ?? null,
+  };
+}
+
+function toRevisionSummary(intent: SubmissionIntentRecord) {
+  return {
+    intentId: intent.id,
+    priorIntentId: intent.prior_intent_id ?? null,
+    revisionNumber: intent.revision_number,
+    taxYear: intent.tax_year,
+    quarterIndex: intent.quarter_index,
+    periodEnd: intent.period_key,
+    businessId: intent.business_id,
+    typeOfBusiness: intent.type_of_business,
+    payloadSha256: intent.payload_sha256,
+    approvedPayload: intent.approved_payload,
+    status: intent.status,
+    hmrcCorrelationId: intent.hmrc_correlation_id ?? null,
+    createdAt: intent.created_at,
+    updatedAt: intent.updated_at,
   };
 }
