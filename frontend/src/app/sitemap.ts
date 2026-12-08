@@ -23,6 +23,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ["/put-it-right/", 1],
     ["/passport/", 1],
     ["/about/", 0.6],
+    ["/agents/", 0.8],
     ["/trust/", 0.8],
     ["/philosophy/", 0.8],
     ["/tools/", 0.9],

@@ -3,17 +3,18 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 /**
- * Alert box on the real theme tokens. The old shadcn version referenced
- * bg-background / text-foreground / text-destructive, which were never
- * defined, so the error variant had no visible error colour at all.
+ * Alert box on the Common Reader tokens (docs/design/brand/BRAND.md §4).
+ * Uses brick (`warm`) for attention/destructive states and a dashed
+ * `line-strong` edge for boundary notes, keeping body copy in ink.
  */
 const alertVariants = cva(
-  "relative w-full rounded-lg border p-4 text-base [&>svg~*]:pl-7 [&>svg+div]:translate-y-[-3px] [&>svg]:absolute [&>svg]:left-4 [&>svg]:top-4",
+  "relative w-full rounded-2xl border p-4 text-base [&>svg~*]:pl-7 [&>svg+div]:translate-y-[-3px] [&>svg]:absolute [&>svg]:left-4 [&>svg]:top-4",
   {
     variants: {
       variant: {
-        default: "border-line bg-white text-ink [&>svg]:text-ink",
-        destructive: "border-red-200 bg-red-50 text-red-800 [&>svg]:text-red-800",
+        default: "border-line bg-surface text-ink [&>svg]:text-ink-soft",
+        destructive: "border-[1.5px] border-warm/40 bg-warm/5 text-ink [&>svg]:text-warm",
+        boundary: "border-[1.5px] border-dashed border-line-strong bg-paper text-ink [&>svg]:text-ink-soft",
       },
     },
     defaultVariants: {

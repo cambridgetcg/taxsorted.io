@@ -630,6 +630,27 @@ export function createUkTaxExpertRoutes() {
             code: issue.code,
             message: issue.message,
           })),
+          nextActions: [
+            {
+              id: "inspect-tax-expert-openapi",
+              method: "GET" as const,
+              href: "/openapi/tax-expert-uk.json",
+              accepts: [
+                "application/vnd.oai.openapi+json;version=3.1",
+                "application/json",
+              ],
+              description:
+                'Inspect the strict MtdIncomeTaxAssessmentRequest schema and supply literal "unknown" where a fact is not known.',
+            },
+            {
+              id: "inspect-agent-tool-catalog",
+              method: "GET" as const,
+              href: "/v1/agent/tools",
+              accepts: ["application/json"],
+              description:
+                "Read the Draft 2020-12 input schema and a validated synthetic request example for taxsorted_uk_mtd_income_tax_assess.",
+            },
+          ],
         }, 422);
       }
     },
@@ -643,6 +664,7 @@ export function createUkTaxExpertRoutes() {
         '</openapi/tax-expert-uk.json>; rel="service-desc"; type="application/vnd.oai.openapi+json;version=3.1"',
         '</v1/uk/tax-expert/tax-position-passport/schema>; rel="describedby"; type="application/schema+json"; title="Tax Position Passport"',
         '</v1/uk/tax-expert/tax-position-passport/examples/mtd-income-tax>; rel="example"; type="application/json"; title="Synthetic Tax Position Passport"',
+        '</v1/agent/tools>; rel="related"; type="application/json"; title="Agent tool catalog"',
       ].join(", "),
     );
     return c.json({

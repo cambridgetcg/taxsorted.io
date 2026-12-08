@@ -8,16 +8,15 @@ import {
   isHmrcRail,
 } from "@taxsorted/engine/uk/hmrc";
 import { config } from "../config.js";
-import { sql } from "../db.js";
 import { signState, verifyState } from "../crypto.js";
 import { ownedEntity } from "../session.js";
 import {
   authorizeUrl,
   createTestIndividual,
   createTestOrganisation,
+  disconnectConnection,
   exchangeCode,
   HmrcError,
-  revokeConnection,
   storeConnection,
   type Rail,
 } from "../hmrc.js";
@@ -29,6 +28,9 @@ interface ConnectState {
       connects start on the dashboard, VAT on the VAT cockpit). Absent in
       states signed before this field existed, which all meant VAT. */
   rail?: Rail;
+  /** Taxpayer identifier (VRN for VAT, NINO for ITSA) captured at authorise
+      start so the stored grant is bound to the exact identifier consented. */
+  taxpayerId?: string;
 }
 
 export const connect = new Hono();
@@ -119,24 +121,30 @@ connect.get("/start/:entityId", async (c) => {
       422
     );
   }
+  const taxpayerId = entity[module.identifier.entityField] as string;
   const state = signState(
-    { entityId: entity.id, sessionId: c.get("sessionId"), rail } satisfies ConnectState,
+    { entityId: entity.id, sessionId: c.get("sessionId"), rail, taxpayerId } satisfies ConnectState,
     config.tokenKey
   );
   return c.redirect(authorizeUrl(state, rail));
 });
 
-// Severing one module's link is always available: revoke that grant at HMRC
-// (best effort), then delete only its tokens. A missing rail query means VAT
-// for callers that predate the module split.
+// Severing one module's link is always available: generation-fence the row
+// BEFORE upstream revocation (so a concurrent refresh can never revive it),
+// record uncertain revocation durably when HMRC revoke fails, and delete only
+// our fenced generation. A missing rail query means VAT for callers that
+// predate the module split.
 connect.delete("/connection/:entityId", async (c) => {
   const rail = railFrom(c);
   if (!rail) return invalidRail(c);
   const entity = await ownedEntity(c, c.req.param("entityId"));
   if (!entity) return c.json({ error: "not_found" }, 404);
-  await revokeConnection(entity.id, rail);
-  await sql`delete from hmrc_connections where entity_id = ${entity.id} and rail = ${rail}`;
-  return c.json({ disconnected: true, rail });
+  const result = await disconnectConnection(entity.id, rail);
+  return c.json(
+    result.revocation === "uncertain"
+      ? { disconnected: true, rail, revocation: "uncertain" }
+      : { disconnected: true, rail }
+  );
 });
 
 connect.get("/callback", async (c) => {
@@ -160,7 +168,7 @@ connect.get("/callback", async (c) => {
     const tokens = await exchangeCode(code);
     // Absent rail (pre-rails state) meant VAT, exactly as railFrom() defaults —
     // the callback lands the token in the same rail the dance began on.
-    await storeConnection(valid.entityId, valid.rail ?? "vat", tokens);
+    await storeConnection(valid.entityId, valid.rail ?? "vat", tokens, valid.taxpayerId ?? null);
     return back("connected", valid.entityId);
   } catch (e) {
     console.error("hmrc token exchange failed", e);

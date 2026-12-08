@@ -496,4 +496,44 @@ describe("ApiError — signed_out is a distinct, detectable state", () => {
     expect(err.code).toBe("passkey_already_registered");
     expect(err.message).toBe("That passkey is already registered.");
   });
+
+  it("forwards PG-08 structured submission outcome fields into ApiError.detail without clobbering HMRC detail", async () => {
+    mockFetchError(409, {
+      error: "hmrc",
+      message: "Duplicate submission",
+      detail: { code: "DUPLICATE_SUBMISSION" },
+      deliveryOutcome: "proven_non_delivery",
+      intentId: "intent-42",
+      attemptId: "attempt-7",
+      hmrcCorrelationId: "corr-99",
+    });
+    const err = await api.submissions("entity-1").catch((e) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err.detail).toEqual({
+      code: "DUPLICATE_SUBMISSION",
+      deliveryOutcome: "proven_non_delivery",
+      intentId: "intent-42",
+      attemptId: "attempt-7",
+      hmrcCorrelationId: "corr-99",
+    });
+  });
+
+  it("populates ApiError.detail from top-level PG-08 fields when detail is omitted", async () => {
+    mockFetchError(500, {
+      error: "receipt_write_failed",
+      deliveryOutcome: "accepted_unrecorded",
+      intentId: "intent-9",
+      attemptId: "attempt-1",
+      hmrcCorrelationId: "corr-abc",
+      message: "HMRC accepted the VAT return but we could not record the receipt.",
+    });
+    const err = await api.submissions("entity-1").catch((e) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err.detail).toEqual({
+      deliveryOutcome: "accepted_unrecorded",
+      intentId: "intent-9",
+      attemptId: "attempt-1",
+      hmrcCorrelationId: "corr-abc",
+    });
+  });
 });

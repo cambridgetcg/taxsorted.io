@@ -1,8 +1,18 @@
 @import "tailwindcss";
 
-/* A calm working room: warm paper, honest ink and one evergreen action
-   colour. Cinnabar and old gold are decorative accents only — never status
-   shortcuts. Provider brands keep their own colours outside this palette.
+/* The Common Reader: warm paper, honest ink and one heather action colour.
+   - Heather (accent) is action and identity: links, primary buttons, focus,
+     eyebrows and the mark's reader. It never marks a status.
+   - Mulberry (accent-deep) is hover and pressed, and small solids only.
+     Large dark panels use ink.
+   - Heather wash (accent-soft) is the quiet callout and selection ground.
+   - Brick (warm) is the one "needs attention" colour, always with words.
+   - Primrose (gold) is a highlighter behind ink, never text. The old gold
+     text colour is retired.
+   - line is the decorative hairline. line-strong is the control edge, at
+     least 3:1 on every light ground: form fields, secondary pills and
+     stronger link underlines.
+   Provider brands keep their own colours outside this palette.
 
    Components use these real tokens (plus Tailwind's stock status colours
    where words also name the state). Tailwind 4 silently drops unknown theme
@@ -12,15 +22,31 @@
   --surface: #fffdf9;
   --surface-muted: #efebe3;
   --ink: #20231f;
-  --ink-soft: #62675f;
-  --ink-faint: #70756e;
-  --accent: #305b4b;
-  --accent-deep: #234638;
-  --accent-soft: #e5ede8;
-  --warm: #b54a3a;
-  --gold: #8a6b2c;
+  --ink-soft: #4f534c;
+  --ink-faint: #62675f;
+  --accent: #86507e;
+  --accent-deep: #581b3e;
+  --accent-soft: #f4eaf0;
+  --warm: #9b3d27;
+  --gold: #eee7ad;
   --line: #ded8cd;
-  --line-strong: #c9c1b5;
+  --line-strong: #827d71;
+  /* The mark's second tone. Set here only: a component that sets it locally
+     would undo the forced-colours rule below. */
+  --ts-mark-reader: var(--accent);
+}
+
+@media (forced-colors: active) {
+  :root {
+    --ts-mark-reader: currentColor;
+  }
+
+  .ts-highlight,
+  .ts-provenance {
+    background: none;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
 }
 
 @theme inline {
@@ -49,8 +75,8 @@ html {
 body {
   min-height: 100vh;
   background:
-    radial-gradient(circle at 8% 2%, rgb(48 91 75 / 0.07), transparent 27rem),
-    radial-gradient(circle at 92% 7%, rgb(181 74 58 / 0.045), transparent 24rem),
+    radial-gradient(circle at 8% 2%, rgb(134 80 126 / 0.07), transparent 27rem),
+    radial-gradient(circle at 92% 7%, rgb(155 61 39 / 0.045), transparent 24rem),
     var(--paper);
   color: var(--ink);
   font-family: var(--font-sans);
@@ -101,11 +127,99 @@ body {
   gap: 1px;
 }
 
-/* The one keyboard-focus style for the whole site. No component sets
-   focus-visible:outline-none — everything lets this outline win. */
+/* Common Reader patterns that carry meaning (docs/design/brand/BRAND.md §4):
+   - .ts-link: heather and always underlined; hover mulberry with 2px underline;
+     :visited stays heather.
+   - .ts-link-on-ink: light link on ink panels (paper -> white), replacing low-contrast
+     heather-on-ink links.
+   - .ts-highlight / .ts-provenance: primrose highlighter behind ink text only,
+     used sparingly (at most one focal phrase or derived figure per view).
+     Never pair primrose with heather or brick, and never use on ink panels.
+   - .ts-edge-not-final / .ts-edge-recorded / .ts-attention-surface: words-plus-edge
+     status grammar where dashed means not final, solid means recorded by a named
+     party, and brick + words marks attention. */
+.ts-link {
+  color: var(--accent);
+  text-decoration-line: underline;
+  text-decoration-color: var(--line-strong);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.24em;
+  transition:
+    color 120ms ease,
+    text-decoration-color 120ms ease,
+    text-decoration-thickness 120ms ease;
+}
+
+.ts-link:visited {
+  color: var(--accent);
+}
+
+.ts-link:hover {
+  color: var(--accent-deep);
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 2px;
+}
+
+.ts-link-on-ink {
+  color: var(--paper);
+  text-decoration-line: underline;
+  text-decoration-color: rgb(247 244 238 / 0.65);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.24em;
+  transition:
+    color 120ms ease,
+    text-decoration-color 120ms ease,
+    text-decoration-thickness 120ms ease;
+}
+
+.ts-link-on-ink:visited {
+  color: var(--paper);
+}
+
+.ts-link-on-ink:hover {
+  color: #ffffff;
+  text-decoration-color: #ffffff;
+  text-decoration-thickness: 2px;
+}
+
+.ts-highlight {
+  background: linear-gradient(transparent 54%, var(--gold) 54% 92%, transparent 92%);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  color: var(--ink);
+  padding-inline: 0.08em;
+}
+
+.ts-provenance {
+  background: linear-gradient(transparent 66%, var(--gold) 66% 96%, transparent 96%);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  padding-inline: 0.1em;
+}
+
+.ts-edge-not-final {
+  border: 1.5px dashed var(--line-strong);
+}
+
+.ts-edge-recorded {
+  border: 1.5px solid var(--line-strong);
+}
+
+.ts-attention-surface {
+  border: 1.5px solid rgb(155 61 39 / 0.42);
+  background-color: rgb(155 61 39 / 0.055);
+}
+
+/* The one keyboard-focus style for the whole site: a 3px heather ring on a
+   3px paper halo, so it reads on paper, cards, heather and ink alike. It sits
+   outside Tailwind's layers, so it wins over any utility. No component
+   removes it. */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--paper);
 }
 
 @media (prefers-reduced-motion: reduce) {

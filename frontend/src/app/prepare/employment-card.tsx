@@ -9,9 +9,10 @@ import {
   type EmploymentSource,
   type PreparationYear,
 } from "@/lib/return-preparation";
+import { P45_FOLLOW_UP_CHECKS } from "@/lib/tax-flow-guidance";
 
 export const fieldClass =
-  "mt-2 min-h-11 w-full min-w-0 rounded-xl border border-line bg-paper px-3 py-2 text-base text-ink";
+  "mt-2 min-h-11 w-full min-w-0 rounded-xl border border-line-strong bg-paper px-3 py-2 text-base text-ink";
 export const helpLinkClass =
   "inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-4";
 
@@ -210,7 +211,7 @@ export function EmploymentCard({
           </a>
         </div>
       ) : (
-        <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4">
+        <div className="mt-5 rounded-xl border border-warm/40 bg-warm/5 p-4">
           <h4 className="font-semibold text-ink">
             Keep this as an unresolved follow-up
           </h4>
@@ -219,6 +220,21 @@ export function EmploymentCard({
               ? "A P45 relates to a job you left. Keep it with your final payslip and any later P60. Pay may overlap across documents, so this journey does not combine their figures."
               : "Keep the document and note what needs checking. This journey only reviews P60 entries; other sources need a separate check."}
           </p>
+          {source.documentType === "P45" && (
+            <div className="mt-3 rounded-lg border border-line bg-surface p-3">
+              <p className="text-sm font-semibold text-ink">
+                What to check on your P45 before noting follow-up questions
+              </p>
+              <ul className="mt-2 space-y-2 text-sm leading-6 text-ink-soft">
+                {P45_FOLLOW_UP_CHECKS.map((item) => (
+                  <li key={item.id}>
+                    <span className="font-medium text-ink">{item.label}:</span>{" "}
+                    {item.detail}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <p className="mt-2 text-sm leading-6 text-ink-soft">
             Figures previously entered on this card are not used as reviewed
             figures while this document type is selected.

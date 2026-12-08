@@ -19,7 +19,11 @@ export interface JsonResponder {
 
 const GENERIC_MESSAGE = "HMRC could not complete that request just now.";
 
-export function hmrcFail(c: JsonResponder, e: unknown) {
+export function hmrcFail(
+  c: JsonResponder,
+  e: unknown,
+  extra?: Record<string, unknown>,
+) {
   if (e instanceof HmrcError) {
     const status = e.status === 428 ? 428 : e.status >= 500 ? 502 : e.status;
     const sandbox = config.hmrc.env === "sandbox";
@@ -32,6 +36,7 @@ export function hmrcFail(c: JsonResponder, e: unknown) {
         error: "hmrc",
         message: sandbox ? e.message : GENERIC_MESSAGE,
         detail: sandbox ? (e.body ?? null) : null,
+        ...(extra ?? {}),
       },
       status as 400
     );

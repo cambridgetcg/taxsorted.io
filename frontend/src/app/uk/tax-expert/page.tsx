@@ -38,8 +38,8 @@ export default function UkTaxExpertPage() {
       <section className="mt-12" aria-labelledby="first-deep-path">
         <h2 id="first-deep-path" className="text-3xl font-bold tracking-tight text-ink">Does Making Tax Digital apply to you?</h2>
         <p className="mt-3 max-w-3xl text-base text-ink-soft">
-          MTD for Income Tax is live. For the first group of people, the first 3-monthly update is due 7 August 2026.
-          This check uses the Income Tax Self Assessment (ITSA) rules. It stops itself when its official sources are overdue for review.
+          MTD for Income Tax is live from 6 April 2026 for the first group of sole traders and landlords, with 3-monthly updates across the 2026–27 tax year.
+          This check uses the Income Tax Self Assessment (ITSA) rules and calculates which deadlines apply for the date you check. It stops itself when its official sources are overdue for review.
         </p>
         <div className="mt-7"><MtdExpertCheck /></div>
       </section>
@@ -116,12 +116,16 @@ export default function UkTaxExpertPage() {
           For developers and software agents
         </summary>
         <p className="mt-4 max-w-3xl text-base text-ink-soft">
-          The same rules have a machine form. The public capability list needs no key.
-          Stateless assessments use a workspace key and return the versioned <code className="rounded bg-paper px-1 py-0.5">taxsorted.tax-answer/1</code> envelope.
+          The same rules have a machine form. The public capability list, wake doorway and tool catalog need no key.
+          Stateless assessments use a server-to-server workspace key and return the versioned <code className="rounded bg-paper px-1 py-0.5">taxsorted.tax-answer/1</code> envelope with a traversable WhyGraph.
         </p>
         <div className="mt-5 flex flex-wrap gap-3">
-          <a href="https://api.taxsorted.io/v1/uk/tax-expert" className="inline-flex min-h-11 items-center rounded-full bg-accent px-5 text-base font-medium text-white hover:bg-accent-deep">Capability JSON</a>
+          <Link href="/agents" className="inline-flex min-h-11 items-center rounded-full bg-accent px-5 text-base font-medium text-white hover:bg-accent-deep">Machine doorway guide</Link>
+          <a href="https://api.taxsorted.io/v1/agent/tools" className="inline-flex min-h-11 items-center rounded-full border border-line px-5 text-base font-medium text-ink hover:bg-accent-soft">Agent tool catalog (JSON)</a>
+          <a href="https://api.taxsorted.io/v1/uk/tax-expert" className="inline-flex min-h-11 items-center rounded-full border border-line px-5 text-base font-medium text-ink hover:bg-accent-soft">Capability JSON</a>
           <a href="https://api.taxsorted.io/openapi/tax-expert-uk.json" className="inline-flex min-h-11 items-center rounded-full border border-line px-5 text-base font-medium text-ink hover:bg-accent-soft">OpenAPI 3.1 description</a>
+          <a href="/llms.txt" className="inline-flex min-h-11 items-center rounded-full border border-line px-5 text-base font-medium text-ink hover:bg-accent-soft">/llms.txt</a>
+          <a href="/agent.txt" className="inline-flex min-h-11 items-center rounded-full border border-line px-5 text-base font-medium text-ink hover:bg-accent-soft">/agent.txt</a>
         </div>
       </details>
     </div>

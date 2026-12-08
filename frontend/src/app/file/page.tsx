@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight, BriefcaseBusiness, House, UserRound } from "lucide-react";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { OFFICIAL_RETURN_ROUTES } from "@/lib/accounting-integrations";
+import { HANDOVER_AND_COPY_OPTIONS } from "@/lib/tax-flow-guidance";
 
 export const metadata: Metadata = {
   title: "File and pay | TaxSorted",
@@ -167,6 +168,26 @@ export default function FilePage() {
             <div key={name}>
               <dt className="font-semibold text-ink">{name}</dt>
               <dd className="mt-2 text-sm leading-6 text-ink-soft">{body}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
+
+      <details className="mt-4 rounded-2xl border border-line bg-surface px-5 sm:px-6">
+        <summary className="min-h-14 cursor-pointer py-5 font-semibold text-ink">Choosing between a summary, a Tax Position Passport and a backup</summary>
+        <p className="border-t border-line pt-5 text-sm leading-6 text-ink-soft">TaxSorted keeps human summaries, structured handovers and encrypted backups separate so you can share the right file without exposing everything.</p>
+        <dl className="grid gap-6 py-6 md:grid-cols-3">
+          {HANDOVER_AND_COPY_OPTIONS.map((option) => (
+            <div key={option.id} className="flex flex-col rounded-xl border border-line bg-paper p-4">
+              <dt className="font-semibold text-ink">{option.title}</dt>
+              <dd className="mt-2 grow space-y-2 text-sm leading-6 text-ink-soft">
+                <p><strong className="text-ink">Format:</strong> {option.format}</p>
+                <p>{option.scope}</p>
+                <p>{option.custody}</p>
+              </dd>
+              <Link href={option.href} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-accent underline underline-offset-4">
+                {option.actionLabel} →
+              </Link>
             </div>
           ))}
         </dl>

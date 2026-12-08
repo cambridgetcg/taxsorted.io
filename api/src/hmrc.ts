@@ -1,6 +1,19 @@
-// The HMRC rail, server side: OAuth, token vault, rate-limited requests.
-// Endpoints and contract come from the engine — one truth.
+// The HMRC rail, server side: OAuth, generation-fenced token vault, and
+// rate-limited requests. Endpoints and contract come from the engine — one truth.
+//
+// PG-07 grant lifecycle guarantees:
+//   - Every grant carries explicit environment (hmrc_env), taxpayer identifier
+//     (VRN for vat, NINO for itsa), monotonic grant_generation, lifecycle_state,
+//     and bounded operation lease (operation_id + operation_kind + expires_at).
+//   - Token refresh claims a bounded lease and writes back ONLY if generation,
+//     operation_id, environment, and active lifecycle_state still match — a late
+//     refresh can never revive a disconnected grant or overwrite newer tokens.
+//   - Disconnect transitions the row to 'disconnecting' and advances generation
+//     BEFORE upstream revocation, records 'revocation_uncertain' durably if
+//     HMRC revocation fails, and deletes the local row only if still fenced by
+//     its own disconnect operation.
 
+import { randomUUID } from "node:crypto";
 import {
   HMRC_CONFIG,
   hmrcModuleFor,
@@ -11,12 +24,44 @@ import { config } from "./config.js";
 import { encrypt, decrypt } from "./crypto.js";
 
 const base = HMRC_CONFIG[config.hmrc.env].api;
+const OPERATION_LEASE_MS = 30_000;
+
+export type GrantLifecycleState =
+  | "active"
+  | "disconnecting"
+  | "disconnected"
+  | "revocation_uncertain";
+
+export interface HmrcConnectionRow {
+  id: string;
+  entity_id: string;
+  rail: Rail;
+  hmrc_env: "sandbox" | "production";
+  taxpayer_id?: string | null;
+  access_token_enc: string;
+  refresh_token_enc: string;
+  expires_at: Date | string;
+  scope: string;
+  connected_at: Date | string;
+  grant_generation?: number | string;
+  lifecycle_state?: GrantLifecycleState;
+  operation_id?: string | null;
+  operation_kind?: "refresh" | "disconnect" | null;
+  operation_expires_at?: Date | string | null;
+}
 
 export interface TokenSet {
   access_token: string;
   refresh_token: string;
   expires_in: number;
   scope: string;
+}
+
+export interface DisconnectResult {
+  disconnected: true;
+  rail: Rail;
+  revocation: "revoked" | "uncertain" | "none";
+  grantGeneration: number | null;
 }
 
 // HMRC allows 3 requests/second; a small queue keeps us honest under bursts.
@@ -59,8 +104,15 @@ export function authorizeUrl(state: string, rail: Rail = "vat"): string {
   return `${base}${HMRC_CONFIG.oauth.authorize}?${params}`;
 }
 
-async function tokenRequest(body: Record<string, string>): Promise<TokenSet> {
-  const res = await fetch(`${base}${HMRC_CONFIG.oauth.token}`, {
+function apiBaseFor(env: "sandbox" | "production"): string {
+  return HMRC_CONFIG[env].api;
+}
+
+async function tokenRequest(
+  body: Record<string, string>,
+  env: "sandbox" | "production" = config.hmrc.env,
+): Promise<TokenSet> {
+  const res = await fetch(`${apiBaseFor(env)}${HMRC_CONFIG.oauth.token}`, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
@@ -84,64 +136,374 @@ export function exchangeCode(code: string): Promise<TokenSet> {
   });
 }
 
+function normalizeGeneration(value: number | string | undefined): number {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && /^\d+$/.test(value)) return Number(value);
+  return 1;
+}
+
+async function recordGrantEvent(event: {
+  entityId: string;
+  rail: Rail;
+  hmrcEnv: "sandbox" | "production";
+  taxpayerId?: string | null;
+  grantGeneration: number;
+  eventType:
+    | "connected"
+    | "refreshed"
+    | "refresh_fenced"
+    | "disconnect_started"
+    | "disconnected"
+    | "revocation_uncertain";
+  operationId?: string | null;
+  revocationStatus?: "revoked" | "uncertain" | "skipped" | null;
+  errorSummary?: string | null;
+}): Promise<void> {
+  await sql`
+    insert into hmrc_grant_events
+      (entity_id, rail, hmrc_env, taxpayer_id, grant_generation, event_type,
+       operation_id, revocation_status, error_summary)
+    values
+      (${event.entityId}, ${event.rail}, ${event.hmrcEnv}, ${event.taxpayerId ?? null},
+       ${event.grantGeneration}, ${event.eventType}, ${event.operationId ?? null},
+       ${event.revocationStatus ?? null}, ${event.errorSummary ?? null})
+  `;
+}
+
 /** Each rail keeps its own row per entity (unique(entity_id, rail) — see
-    migration 003) so connecting one rail never clobbers the other's tokens. */
-export async function storeConnection(entityId: string, rail: Rail, tokens: TokenSet) {
+    migration 003) so connecting one rail never clobbers the other's tokens.
+    Every connect/reconnect advances grant_generation and binds the grant to
+    the active hmrc_env and taxpayer_id (VRN/NINO), fencing any older in-flight
+    refresh or disconnect operation. */
+export async function storeConnection(
+  entityId: string,
+  rail: Rail,
+  tokens: TokenSet,
+  taxpayerId?: string | null,
+) {
   const access = encrypt(tokens.access_token, config.tokenKey);
   const refresh = encrypt(tokens.refresh_token, config.tokenKey);
   const expiresAt = new Date(Date.now() + tokens.expires_in * 1000);
-  await sql`
-    insert into hmrc_connections (entity_id, rail, hmrc_env, access_token_enc, refresh_token_enc, expires_at, scope)
-    values (${entityId}, ${rail}, ${config.hmrc.env}, ${access}, ${refresh}, ${expiresAt}, ${tokens.scope})
+  const rows = await sql`
+    insert into hmrc_connections
+      (entity_id, rail, hmrc_env, taxpayer_id, access_token_enc, refresh_token_enc,
+       expires_at, scope, grant_generation, lifecycle_state,
+       operation_id, operation_kind, operation_expires_at, updated_at)
+    values
+      (${entityId}, ${rail}, ${config.hmrc.env}, ${taxpayerId ?? null},
+       ${access}, ${refresh}, ${expiresAt}, ${tokens.scope},
+       nextval('hmrc_grant_generation_seq'), 'active',
+       null, null, null, now())
     on conflict (entity_id, rail) do update set
       hmrc_env = excluded.hmrc_env,
+      taxpayer_id = coalesce(excluded.taxpayer_id, hmrc_connections.taxpayer_id),
       access_token_enc = excluded.access_token_enc,
       refresh_token_enc = excluded.refresh_token_enc,
       expires_at = excluded.expires_at,
       scope = excluded.scope,
-      connected_at = now()
+      connected_at = now(),
+      grant_generation = nextval('hmrc_grant_generation_seq'),
+      lifecycle_state = 'active',
+      operation_id = null,
+      operation_kind = null,
+      operation_expires_at = null,
+      updated_at = now()
+    returning grant_generation, taxpayer_id
   `;
-}
-
-export async function getConnection(entityId: string, rail: Rail) {
-  const [row] = await sql`
-    select * from hmrc_connections where entity_id = ${entityId} and rail = ${rail}
-  `;
-  return row ?? null;
-}
-
-/** Best-effort revocation at HMRC for one connection module. Disconnecting
-    VAT must never revoke the entity's separate Income Tax grant (or vice
-    versa); deleting the matching row remains the route's job. */
-export async function revokeConnection(entityId: string, rail: Rail) {
-  const conn = await getConnection(entityId, rail);
-  if (!conn) return;
-  for (const blob of [conn.access_token_enc, conn.refresh_token_enc]) {
-    await fetch(`${base}${HMRC_CONFIG.oauth.revoke}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        token: decrypt(blob, config.tokenKey),
-        client_id: config.hmrc.clientId,
-        client_secret: config.hmrc.clientSecret,
-      }),
+  const stored = (rows?.[0] ?? null) as { grant_generation?: number | string; taxpayer_id?: string | null } | null;
+  if (stored && stored.grant_generation !== undefined) {
+    await recordGrantEvent({
+      entityId,
+      rail,
+      hmrcEnv: config.hmrc.env,
+      taxpayerId: stored.taxpayer_id ?? taxpayerId ?? null,
+      grantGeneration: normalizeGeneration(stored.grant_generation),
+      eventType: "connected",
     }).catch(() => {});
   }
 }
 
-/** A valid access token for the entity's given rail, refreshing through HMRC
-    when stale. */
-async function accessToken(entityId: string, rail: Rail): Promise<string> {
+export async function getConnection(entityId: string, rail: Rail): Promise<HmrcConnectionRow | null> {
+  const [row] = await sql`
+    select * from hmrc_connections where entity_id = ${entityId} and rail = ${rail}
+  `;
+  if (!row) return null;
+  const conn = row as unknown as HmrcConnectionRow;
+  if (conn.lifecycle_state && conn.lifecycle_state !== "active") {
+    return null;
+  }
+  return conn;
+}
+
+async function revokeTokenBlobsUpstream(
+  conn: Pick<HmrcConnectionRow, "hmrc_env" | "access_token_enc" | "refresh_token_enc">,
+): Promise<{ ok: boolean; errorSummary: string | null }> {
+  const targetEnv = conn.hmrc_env ?? config.hmrc.env;
+  const errors: string[] = [];
+  for (const [label, blob] of [
+    ["access", conn.access_token_enc],
+    ["refresh", conn.refresh_token_enc],
+  ] as const) {
+    try {
+      const res = await fetch(`${apiBaseFor(targetEnv)}${HMRC_CONFIG.oauth.revoke}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          token: decrypt(blob, config.tokenKey),
+          client_id: config.hmrc.clientId,
+          client_secret: config.hmrc.clientSecret,
+        }),
+      });
+      if (!res.ok) {
+        errors.push(`${label}:http_${res.status}`);
+      }
+    } catch (e) {
+      errors.push(`${label}:${e instanceof Error ? e.name : "network_error"}`);
+    }
+  }
+  return errors.length === 0
+    ? { ok: true, errorSummary: null }
+    : { ok: false, errorSummary: errors.join(", ") };
+}
+
+/**
+ * Generation-fenced disconnect for one HMRC rail:
+ *   1. Atomically transitions the row to 'disconnecting', bumps grant_generation,
+ *      and claims a bounded disconnect operation lease BEFORE upstream revocation
+ *      so any concurrent refresh cannot revive or overwrite the grant.
+ *   2. Revokes access + refresh tokens against the grant's own HMRC environment.
+ *   3. Durably records 'disconnected' or 'revocation_uncertain' in hmrc_grant_events.
+ *   4. Deletes the local token row ONLY if still at our disconnect generation &
+ *      operation_id so a concurrent reconnect is never clobbered.
+ */
+export async function disconnectConnection(
+  entityId: string,
+  rail: Rail,
+): Promise<DisconnectResult> {
+  const operationId = randomUUID();
+  const leaseExpiresAt = new Date(Date.now() + OPERATION_LEASE_MS);
+
+  const [fencedRow] = await sql`
+    update hmrc_connections
+    set lifecycle_state = 'disconnecting',
+        grant_generation = nextval('hmrc_grant_generation_seq'),
+        operation_id = ${operationId},
+        operation_kind = 'disconnect',
+        operation_expires_at = ${leaseExpiresAt},
+        updated_at = now()
+    where entity_id = ${entityId}
+      and rail = ${rail}
+    returning *
+  `;
+  if (!fencedRow) {
+    return { disconnected: true, rail, revocation: "none", grantGeneration: null };
+  }
+
+  const fenced = fencedRow as unknown as HmrcConnectionRow;
+  const disconnectGen = normalizeGeneration(fenced.grant_generation);
+  const targetEnv = fenced.hmrc_env ?? config.hmrc.env;
+
+  const revocation = await revokeTokenBlobsUpstream(fenced);
+
+  await recordGrantEvent({
+    entityId,
+    rail,
+    hmrcEnv: targetEnv,
+    taxpayerId: fenced.taxpayer_id ?? null,
+    grantGeneration: disconnectGen,
+    eventType: revocation.ok ? "disconnected" : "revocation_uncertain",
+    operationId,
+    revocationStatus: revocation.ok ? "revoked" : "uncertain",
+    errorSummary: revocation.errorSummary,
+  }).catch(() => {});
+
+  // Delete ONLY the fenced row; if a newer reconnect already bumped generation,
+  // this DELETE matches 0 rows and leaves the new grant intact.
+  await sql`
+    delete from hmrc_connections
+    where entity_id = ${entityId}
+      and rail = ${rail}
+      and grant_generation = ${disconnectGen}
+      and operation_id = ${operationId}
+  `;
+
+  return {
+    disconnected: true,
+    rail,
+    revocation: revocation.ok ? "revoked" : "uncertain",
+    grantGeneration: disconnectGen,
+  };
+}
+
+/** Compatibility helper: best-effort revocation at HMRC for one connection
+    module. New callers should use disconnectConnection() which fences refresh
+    races and deletes locally in one lifecycle transition. */
+export async function revokeConnection(entityId: string, rail: Rail) {
   const conn = await getConnection(entityId, rail);
-  if (!conn) throw new HmrcError(428, "not connected to HMRC");
+  if (!conn) return;
+  await revokeTokenBlobsUpstream(conn);
+}
+
+function assertGrantContext(
+  conn: HmrcConnectionRow,
+  expectedTaxpayerId?: string,
+): void {
+  if (conn.lifecycle_state && conn.lifecycle_state !== "active") {
+    throw new HmrcError(428, "not connected to HMRC");
+  }
+  if (conn.hmrc_env && conn.hmrc_env !== config.hmrc.env) {
+    throw new HmrcError(
+      428,
+      "HMRC connection environment mismatch — reconnect for the active environment",
+    );
+  }
+  if (expectedTaxpayerId && conn.taxpayer_id && conn.taxpayer_id !== expectedTaxpayerId) {
+    throw new HmrcError(
+      428,
+      "HMRC connection taxpayer identifier mismatch — reconnect for the current VRN or NINO",
+    );
+  }
+}
+
+/** A valid access token for the entity's given rail, verifying environment and
+    taxpayer identity and fencing token refresh with generation + bounded
+    operation ownership so stale refreshes never revive or clobber a grant. */
+async function accessToken(
+  entityId: string,
+  rail: Rail,
+  expectedTaxpayerId?: string,
+): Promise<string> {
+  const [raw] = await sql`
+    select * from hmrc_connections where entity_id = ${entityId} and rail = ${rail}
+  `;
+  if (!raw) throw new HmrcError(428, "not connected to HMRC");
+  const conn = raw as unknown as HmrcConnectionRow;
+  assertGrantContext(conn, expectedTaxpayerId);
+
   if (new Date(conn.expires_at).getTime() - Date.now() > 60_000) {
     return decrypt(conn.access_token_enc, config.tokenKey);
   }
-  const tokens = await tokenRequest({
-    grant_type: "refresh_token",
-    refresh_token: decrypt(conn.refresh_token_enc, config.tokenKey),
-  });
-  await storeConnection(entityId, rail, tokens);
+
+  const startGen = normalizeGeneration(conn.grant_generation);
+  const operationId = randomUUID();
+  const leaseExpiresAt = new Date(Date.now() + OPERATION_LEASE_MS);
+
+  const [claimedRow] = await sql`
+    update hmrc_connections
+    set operation_id = ${operationId},
+        operation_kind = 'refresh',
+        operation_expires_at = ${leaseExpiresAt},
+        updated_at = now()
+    where entity_id = ${entityId}
+      and rail = ${rail}
+      and hmrc_env = ${config.hmrc.env}
+      and lifecycle_state = 'active'
+      and grant_generation = ${startGen}
+      and (operation_id is null or operation_expires_at <= now())
+    returning *
+  `;
+
+  if (!claimedRow) {
+    // Another worker either holds an active refresh lease, already finished
+    // refreshing, or disconnected/reconnected the grant. Re-read to decide
+    // honestly instead of firing a duplicate refresh token exchange.
+    const [latestRaw] = await sql`
+      select * from hmrc_connections where entity_id = ${entityId} and rail = ${rail}
+    `;
+    if (!latestRaw) throw new HmrcError(428, "not connected to HMRC");
+    const latest = latestRaw as unknown as HmrcConnectionRow;
+    assertGrantContext(latest, expectedTaxpayerId);
+    if (new Date(latest.expires_at).getTime() - Date.now() > 60_000) {
+      return decrypt(latest.access_token_enc, config.tokenKey);
+    }
+    throw new HmrcError(
+      409,
+      "HMRC token refresh is already in progress — retry shortly",
+    );
+  }
+
+  const claimed = claimedRow as unknown as HmrcConnectionRow;
+  const claimedGen = normalizeGeneration(claimed.grant_generation);
+  assertGrantContext(claimed, expectedTaxpayerId);
+
+  let tokens: TokenSet;
+  try {
+    tokens = await tokenRequest(
+      {
+        grant_type: "refresh_token",
+        refresh_token: decrypt(claimed.refresh_token_enc, config.tokenKey),
+      },
+      claimed.hmrc_env ?? config.hmrc.env,
+    );
+  } catch (e) {
+    // Release ONLY our own operation lease so the next caller can recover cleanly.
+    await sql`
+      update hmrc_connections
+      set operation_id = null,
+          operation_kind = null,
+          operation_expires_at = null,
+          updated_at = now()
+      where entity_id = ${entityId}
+        and rail = ${rail}
+        and grant_generation = ${claimedGen}
+        and operation_id = ${operationId}
+    `.catch(() => {});
+    throw e;
+  }
+
+  const access = encrypt(tokens.access_token, config.tokenKey);
+  const refresh = encrypt(tokens.refresh_token, config.tokenKey);
+  const expiresAt = new Date(Date.now() + tokens.expires_in * 1000);
+
+  // Generation-fenced write-back: NEVER upsert, NEVER revive a deleted/disconnecting
+  // grant, and NEVER overwrite credentials written by a newer reconnect.
+  const [updated] = await sql`
+    update hmrc_connections
+    set access_token_enc = ${access},
+        refresh_token_enc = ${refresh},
+        expires_at = ${expiresAt},
+        scope = ${tokens.scope},
+        grant_generation = nextval('hmrc_grant_generation_seq'),
+        operation_id = null,
+        operation_kind = null,
+        operation_expires_at = null,
+        updated_at = now()
+    where entity_id = ${entityId}
+      and rail = ${rail}
+      and hmrc_env = ${config.hmrc.env}
+      and lifecycle_state = 'active'
+      and grant_generation = ${claimedGen}
+      and operation_id = ${operationId}
+    returning grant_generation
+  `;
+
+  if (!updated) {
+    await recordGrantEvent({
+      entityId,
+      rail,
+      hmrcEnv: config.hmrc.env,
+      taxpayerId: claimed.taxpayer_id ?? expectedTaxpayerId ?? null,
+      grantGeneration: claimedGen,
+      eventType: "refresh_fenced",
+      operationId,
+      errorSummary: "grant_changed_or_disconnected_during_refresh",
+    }).catch(() => {});
+    throw new HmrcError(
+      428,
+      "HMRC connection changed or disconnected during token refresh — reconnect if needed",
+    );
+  }
+
+  await recordGrantEvent({
+    entityId,
+    rail,
+    hmrcEnv: config.hmrc.env,
+    taxpayerId: claimed.taxpayer_id ?? expectedTaxpayerId ?? null,
+    grantGeneration: normalizeGeneration((updated as { grant_generation?: number | string }).grant_generation),
+    eventType: "refreshed",
+    operationId,
+  }).catch(() => {});
+
   return tokens.access_token;
 }
 
@@ -263,7 +625,8 @@ export class HmrcError extends Error {
   constructor(
     public status: number,
     message: string,
-    public body?: unknown
+    public body?: unknown,
+    public correlationId?: string,
   ) {
     super(message);
   }
@@ -275,6 +638,9 @@ export interface HmrcCall {
       every VAT caller predates rails and stays byte-identical; ITSA callers
       pass "itsa" explicitly. */
   rail?: Rail;
+  /** Expected taxpayer identifier (VRN for VAT, NINO for ITSA). When set,
+      spending a token bound to a different taxpayer identifier fails closed. */
+  taxpayerId?: string;
   path: string;
   method?: "GET" | "POST" | "PUT";
   body?: unknown;
@@ -287,7 +653,7 @@ export interface HmrcCall {
 
 export async function hmrcRequest<T>(call: HmrcCall): Promise<T> {
   await rateLimit();
-  const token = await accessToken(call.entityId, call.rail ?? "vat");
+  const token = await accessToken(call.entityId, call.rail ?? "vat", call.taxpayerId);
   const headers: Record<string, string> = {
     Authorization: `Bearer ${token}`,
     Accept: call.accept ?? "application/vnd.hmrc.1.0+json",
@@ -308,7 +674,8 @@ export async function hmrcRequest<T>(call: HmrcCall): Promise<T> {
     throw new HmrcError(
       res.status,
       (body as { message?: string })?.message || `HMRC ${res.status}`,
-      body
+      body,
+      correlationId,
     );
   }
   // The MTD ITSA cumulative-update PUTs answer 204 No Content — there is no

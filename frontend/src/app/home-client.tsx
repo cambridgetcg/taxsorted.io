@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, BriefcaseBusiness, Check, House, ListChecks, NotebookPen, UserRound } from "lucide-react";
+import { ArrowRight, BriefcaseBusiness, Compass, House, ListChecks, NotebookPen, UserRound } from "lucide-react";
 import { AUDIENCES } from "@/lib/tax-services";
+import { BoundaryNote } from "@/components/ui/boundary-note";
 
 const AUDIENCE_ICONS = { individuals: UserRound, "sole-traders": BriefcaseBusiness, landlords: House };
 const PRIMARY_AUDIENCES = AUDIENCES.filter(
@@ -32,7 +33,7 @@ const STEPS = [
     description: "Compare scenarios, review your figures and understand your filing route. See what is ready and what still needs work.",
     href: "/file",
     action: "See preparation and filing",
-    icon: Check,
+    icon: Compass,
   },
 ];
 
@@ -48,7 +49,7 @@ export function HomeClient() {
             UK tax, made manageable
           </p>
           <h1 className="hero-title mt-6 text-ink">
-            A clearer way <br />to sort your tax.
+            A <span className="ts-highlight">clearer way</span> <br />to sort your tax.
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-8 text-ink-soft">
             Know where to start, keep your records in order and work through your next steps.
@@ -69,12 +70,12 @@ export function HomeClient() {
             </Link>
           </div>
           <p className="mt-5 flex items-center gap-2 text-sm text-ink-soft">
-            <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-accent" />
+            <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-ink-soft" />
             Free to use. No account needed to get started.
           </p>
         </div>
 
-        <section aria-labelledby="audience-heading" className="soft-shadow rounded-[2rem] bg-accent-deep p-5 sm:p-7">
+        <section aria-labelledby="audience-heading" className="soft-shadow rounded-[2rem] bg-ink p-5 sm:p-7">
           <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-white/75">Your starting point</p>
           <h2 id="audience-heading" className="mt-3 font-display text-3xl font-semibold tracking-tight text-white">Who are you sorting tax for?</h2>
           <div className="mt-6 space-y-3">
@@ -86,7 +87,7 @@ export function HomeClient() {
                   href={`/services/${id}`}
                   aria-labelledby={`audience-${index}-title`}
                   aria-describedby={`audience-${index}-description`}
-                  className="group flex min-h-24 items-center gap-4 rounded-2xl border border-white/15 bg-white/5 p-4 text-white transition-colors hover:bg-white/15 focus-visible:outline-white"
+                  className="group flex min-h-24 items-center gap-4 rounded-2xl border border-white/15 bg-white/5 p-4 text-white transition-colors hover:bg-white/15"
                 >
                   <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/10">
                     <Icon className="h-5 w-5" strokeWidth={1.5} />
@@ -121,7 +122,7 @@ export function HomeClient() {
             <p className="section-label">A little more sorted, at every step</p>
             <h2 id="steps-heading" className="section-title mt-4 max-w-xl text-ink">Start where you are. <br />Keep moving.</h2>
           </div>
-          <Link href="/services" className="inline-flex min-h-11 items-center gap-2 self-start text-sm font-semibold text-accent underline decoration-line-strong underline-offset-4 hover:text-accent-deep sm:self-auto">
+          <Link href="/services" className="ts-link inline-flex min-h-11 items-center gap-2 self-start text-sm font-semibold sm:self-auto">
             Explore all services <ArrowRight aria-hidden="true" className="h-4 w-4" />
           </Link>
         </div>
@@ -130,19 +131,23 @@ export function HomeClient() {
             <article key={number} className="flex flex-col bg-surface p-6 sm:p-8">
               <div className="flex items-center justify-between">
                 <span aria-hidden="true" className="font-mono text-sm text-ink-faint">{number}</span>
-                <Icon aria-hidden="true" className="h-6 w-6 text-accent" strokeWidth={1.5} />
+                <Icon aria-hidden="true" className="h-6 w-6 text-ink-soft" strokeWidth={1.5} />
               </div>
               <h3 className="mt-7 font-display text-2xl font-semibold leading-tight tracking-tight text-ink">{title}</h3>
               <p className="mb-5 mt-3 text-sm leading-7 text-ink-soft">{description}</p>
-              <Link href={href} className="mt-auto inline-flex min-h-11 items-center gap-2 self-start text-sm font-semibold text-accent underline decoration-line-strong underline-offset-4 hover:text-accent-deep">
+              <Link href={href} className="ts-link mt-auto inline-flex min-h-11 items-center gap-2 self-start text-sm font-semibold">
                 {action} <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0" />
               </Link>
             </article>
           ))}
         </div>
-        <div className="mt-5 grid gap-3 text-sm leading-6 text-ink-soft md:grid-cols-2 md:gap-8">
-          <p><span className="font-semibold text-ink">Your records, on this device.</span> Money records stay in this app or browser. Export a backup to keep them safe; an account does not back them up.</p>
-          <p><span className="font-semibold text-ink">Clear about what is ready.</span> Preparation tools are available. HMRC filing journeys are sandbox tests; production filing is not live.</p>
+        <div className="mt-5 grid gap-4 md:grid-cols-2">
+          <BoundaryNote label="ON THIS DEVICE" surface="muted">
+            <p><span className="font-semibold text-ink">Your records, on this device.</span> Money records stay in this app or browser. Export a backup to keep them safe; an account does not back them up.</p>
+          </BoundaryNote>
+          <BoundaryNote label="SANDBOX ONLY · NOT LIVE" surface="muted">
+            <p><span className="font-semibold text-ink">Clear about what is ready.</span> Preparation tools are available. HMRC filing journeys are sandbox tests; production filing is not live.</p>
+          </BoundaryNote>
         </div>
       </section>
 
@@ -153,11 +158,11 @@ export function HomeClient() {
         </div>
         <div className="grid gap-6 sm:grid-cols-2">
           <div>
-            <Link href="/learn" className="inline-flex min-h-11 items-center gap-2 font-semibold text-accent underline decoration-line-strong underline-offset-4 hover:text-accent-deep">Read the tax guides <ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>
-            <p className="mt-1 text-sm leading-6 text-ink-soft">Plain explanations with sources, including <Link href="/learn/mtd-income-tax" className="text-accent underline underline-offset-4">Making Tax Digital</Link>.</p>
+            <Link href="/learn" className="ts-link inline-flex min-h-11 items-center gap-2 font-semibold">Read the tax guides <ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>
+            <p className="mt-1 text-sm leading-6 text-ink-soft">Plain explanations with sources, including <Link href="/learn/mtd-income-tax" className="ts-link font-medium">Making Tax Digital</Link>.</p>
           </div>
           <div>
-            <Link href="/put-it-right" className="inline-flex min-h-11 items-center gap-2 font-semibold text-accent underline decoration-line-strong underline-offset-4 hover:text-accent-deep">Find help with a problem <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0" /></Link>
+            <Link href="/put-it-right" className="ts-link inline-flex min-h-11 items-center gap-2 font-semibold">Find help with a problem <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0" /></Link>
             <p className="mt-1 text-sm leading-6 text-ink-soft">Find the right route to correct a mistake, challenge a decision or get payment help.</p>
           </div>
         </div>
@@ -166,8 +171,8 @@ export function HomeClient() {
       <section aria-labelledby="others-heading" className="mt-8 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <h2 id="others-heading" className="text-sm font-medium text-ink-soft">Helping someone else, or working as an organisation?</h2>
         <div className="flex flex-wrap gap-x-6">
-          <Link href="/services/advisers" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-accent underline decoration-line-strong underline-offset-4 hover:text-accent-deep">For advisers <ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>
-          <Link href="/services/organisations" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-accent underline decoration-line-strong underline-offset-4 hover:text-accent-deep">For organisations <ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>
+          <Link href="/services/advisers" className="ts-link inline-flex min-h-11 items-center gap-2 text-sm font-semibold">For advisers <ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>
+          <Link href="/services/organisations" className="ts-link inline-flex min-h-11 items-center gap-2 text-sm font-semibold">For organisations <ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>
         </div>
       </section>
     </div>

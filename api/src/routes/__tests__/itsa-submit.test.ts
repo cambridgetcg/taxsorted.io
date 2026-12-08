@@ -55,20 +55,133 @@ function mockHmrcRequest(impl: (call: Record<string, unknown>) => unknown) {
     business_id) do update ... returning ...) and the plain list select.
     Not a general SQL engine — same spirit as fakeConnectionsDb in
     connections.test.ts. */
-function fakeReceiptsDb() {
+function fakeReceiptsDb(options?: { failReceiptInsert?: boolean }) {
   const rows: Array<Record<string, unknown>> = [];
+  const intents: Array<Record<string, unknown>> = [];
+  const attempts: Array<Record<string, unknown>> = [];
   let nextId = 1;
-  // A monotonic write counter, not wall-clock time: two awaited requests in
-  // the same test can land in the same millisecond, which would make
-  // "order by submitted_at desc" flaky here even though real Postgres
-  // timestamps (and real elapsed wall-clock time between two HTTP round
-  // trips) don't tie in practice. `seq` is this fake's stand-in for "insert/
-  // update order", which is what the production ORDER BY is actually
-  // trying to express.
+  let nextIntentId = 1;
+  let nextAttemptId = 1;
   let seq = 0;
+  const unwrap = (v: unknown) =>
+    v && typeof v === "object" && "__json" in (v as Record<string, unknown>)
+      ? (v as { __json: unknown }).__json
+      : v;
+
   function sql(strings: TemplateStringsArray, ...values: unknown[]) {
     const text = strings.join("?").toLowerCase();
+    if (text.includes("select * from hmrc_submission_intents") && text.includes("rail = 'itsa'")) {
+      const [entityId, hmrcEnv, taxYear, periodEnd, businessId] = values as string[];
+      const matching = intents
+        .filter(
+          (i) =>
+            i.entity_id === entityId &&
+            i.rail === "itsa" &&
+            i.hmrc_env === hmrcEnv &&
+            i.tax_year === taxYear &&
+            i.period_key === periodEnd &&
+            i.business_id === businessId,
+        )
+        .sort((a, b) => Number(b.revision_number) - Number(a.revision_number));
+      return Promise.resolve(matching.length > 0 ? [matching[0]] : []);
+    }
+    if (text.includes("insert into hmrc_submission_intents")) {
+      const [
+        entityId,
+        hmrcEnv,
+        nino,
+        periodEnd,
+        taxYear,
+        businessId,
+        typeOfBusiness,
+        quarterIndex,
+        revisionNumber,
+        priorIntentId,
+        approvedPayload,
+        payloadSha256,
+        operationId,
+        leaseExpiresAt,
+      ] = values;
+      const intent = {
+        id: `intent-${nextIntentId++}`,
+        entity_id: entityId,
+        rail: "itsa",
+        hmrc_env: hmrcEnv,
+        taxpayer_id: nino,
+        period_key: periodEnd,
+        tax_year: taxYear,
+        business_id: businessId,
+        type_of_business: typeOfBusiness,
+        quarter_index: quarterIndex,
+        revision_number: revisionNumber,
+        prior_intent_id: priorIntentId,
+        approved_payload: unwrap(approvedPayload),
+        payload_sha256: payloadSha256,
+        status: "sending",
+        active_operation_id: operationId,
+        operation_expires_at: leaseExpiresAt,
+        hmrc_correlation_id: null,
+        authority_response: null,
+        failure_code: null,
+        failure_message: null,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+      intents.push(intent);
+      return Promise.resolve([{ id: intent.id }]);
+    }
+    if (text.includes("insert into hmrc_submission_attempts")) {
+      const [intentId, operationId, requestPath] = values;
+      const attempt = {
+        id: `attempt-${nextAttemptId++}`,
+        intent_id: intentId,
+        attempt_number: 1,
+        operation_id: operationId,
+        status: "sending",
+        request_path: requestPath,
+      };
+      attempts.push(attempt);
+      return Promise.resolve([{ id: attempt.id }]);
+    }
+    if (text.includes("update hmrc_submission_attempts")) {
+      const [status, outcomeCategory, httpStatus, corrId, authResp, errCode, errMsg, attemptId] = values;
+      const attempt = attempts.find((a) => a.id === attemptId);
+      if (attempt) {
+        Object.assign(attempt, {
+          status,
+          outcome_category: outcomeCategory,
+          http_status: httpStatus,
+          hmrc_correlation_id: corrId,
+          authority_response: unwrap(authResp),
+          error_code: errCode,
+          error_message: errMsg,
+        });
+      }
+      return Promise.resolve([]);
+    }
+    if (text.includes("update hmrc_submission_intents")) {
+      const [status, corrId, authResp, errCode, errMsg, intentId, operationId] = values;
+      const intent = intents.find(
+        (i) => i.id === intentId && i.active_operation_id === operationId,
+      );
+      if (intent) {
+        Object.assign(intent, {
+          status,
+          active_operation_id: null,
+          operation_expires_at: null,
+          hmrc_correlation_id: corrId ?? intent.hmrc_correlation_id,
+          authority_response: authResp !== null ? unwrap(authResp) : intent.authority_response,
+          failure_code: errCode,
+          failure_message: errMsg,
+          updated_at: new Date().toISOString(),
+        });
+      }
+      return Promise.resolve([]);
+    }
     if (text.includes("insert into itsa_receipts")) {
+      if (options?.failReceiptInsert) {
+        return Promise.reject(new Error("db down"));
+      }
       const [entityId, taxYear, quarterIndex, periodEnd, businessId, typeOfBusiness, correlationId, payloadSummary] =
         values as [string, string, number, string, string, string, string | null, { __json: unknown }];
       const existing = rows.find(
@@ -78,9 +191,7 @@ function fakeReceiptsDb() {
           r.period_end === periodEnd &&
           r.business_id === businessId
       );
-      const summary = payloadSummary && typeof payloadSummary === "object" && "__json" in payloadSummary
-        ? (payloadSummary as { __json: unknown }).__json
-        : payloadSummary;
+      const summary = unwrap(payloadSummary);
       if (existing) {
         existing.quarter_index = quarterIndex;
         existing.type_of_business = typeOfBusiness;
@@ -120,7 +231,7 @@ function fakeReceiptsDb() {
     throw new Error(`fakeReceiptsDb: unrecognized query — ${text}`);
   }
   sql.json = (v: unknown) => ({ __json: v });
-  return { sql, rows };
+  return { sql, rows, intents, attempts };
 }
 
 async function freshItsaSubmitApp() {
@@ -698,14 +809,9 @@ describe("HMRC accepted but the receipt write failed (the narrow honest window)"
     mockEntity(ENTITY);
     // HMRC says yes (204 + correlation id) …
     mockHmrcRequest(async () => ({ _correlationId: "corr-abc-123" }));
-    // … then the receipt upsert blows up.
-    vi.doMock("../../db.js", () => {
-      const sql = () => {
-        throw new Error("db down");
-      };
-      sql.json = (v: unknown) => v;
-      return { sql };
-    });
+    // … then the receipt upsert blows up after the durable intent was persisted.
+    const { sql, intents } = fakeReceiptsDb({ failReceiptInsert: true });
+    vi.doMock("../../db.js", () => ({ sql }));
     const logSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
     const app = await freshItsaSubmitApp();
@@ -718,10 +824,15 @@ describe("HMRC accepted but the receipt write failed (the narrow honest window)"
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({
       error: "receipt_write_failed",
+      deliveryOutcome: "accepted_unrecorded",
+      intentId: "intent-1",
+      attemptId: "attempt-1",
+      revisionNumber: 1,
       message:
         "HMRC accepted the submission but we could not record the receipt — do not resubmit blindly; refresh to check.",
       hmrcCorrelationId: "corr-abc-123",
     });
+    expect(intents[0]?.status).toBe("accepted_unrecorded");
     // The only trace HMRC gives back must survive server-side.
     const logged = logSpy.mock.calls.map((args) => args.join(" ")).join("\n");
     expect(logged).toContain("receipt write failed AFTER successful HMRC submission");
@@ -734,6 +845,8 @@ describe("insufficient scope (pre-write-scope connections)", () => {
   it("HMRC's 403 passes through hmrcFail with full detail in sandbox — the fix diagnoses itself", async () => {
     sandboxEnv();
     mockEntity(ENTITY);
+    const { sql, intents } = fakeReceiptsDb();
+    vi.doMock("../../db.js", () => ({ sql }));
     vi.doMock("../../hmrc.js", async () => {
       const actual = await vi.importActual<typeof import("../../hmrc.js")>("../../hmrc.js");
       return {
@@ -754,7 +867,12 @@ describe("insufficient scope (pre-write-scope connections)", () => {
       error: "hmrc",
       message: "Invalid scope",
       detail: { code: "INVALID_SCOPE" },
+      deliveryOutcome: "proven_non_delivery",
+      intentId: "intent-1",
+      attemptId: "attempt-1",
+      revisionNumber: 1,
     });
+    expect(intents[0]?.status).toBe("rejected");
   });
 });
 

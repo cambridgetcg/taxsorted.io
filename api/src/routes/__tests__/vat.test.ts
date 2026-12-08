@@ -49,7 +49,16 @@ function mockHmrcRequest(impl: (call: Record<string, unknown>) => unknown) {
     fakeReceiptsDb in itsa-submit.test.ts. */
 function fakeSubmissionsDb() {
   const rows: Array<Record<string, unknown>> = [];
+  const intents: Array<Record<string, unknown>> = [];
+  const attempts: Array<Record<string, unknown>> = [];
   let nextId = 1;
+  let nextIntentId = 1;
+  let nextAttemptId = 1;
+  const unwrap = (v: unknown) =>
+    v && typeof v === "object" && "__json" in (v as Record<string, unknown>)
+      ? (v as { __json: unknown }).__json
+      : v;
+
   function sql(strings: TemplateStringsArray, ...values: unknown[]) {
     const text = strings.join("?").toLowerCase();
     if (text.includes("select") && text.includes("from submissions")) {
@@ -72,19 +81,122 @@ function fakeSubmissionsDb() {
         entity_id: entityId,
         period_key: periodKey,
         hmrc_env: hmrcEnv,
-        receipt:
-          receiptParam && typeof receiptParam === "object" && "__json" in receiptParam
-            ? receiptParam.__json
-            : receiptParam,
+        receipt: unwrap(receiptParam),
         submitted_at: new Date().toISOString(),
       };
       rows.push(row);
       return Promise.resolve([row]);
     }
+    if (text.includes("select * from hmrc_submission_intents") && text.includes("rail = 'vat'")) {
+      const [entityId, hmrcEnv, periodKey] = values as string[];
+      const liveStatuses = new Set([
+        "pending_send",
+        "sending",
+        "accepted",
+        "delivery_unknown",
+        "accepted_unrecorded",
+      ]);
+      const match = [...intents]
+        .reverse()
+        .find(
+          (i) =>
+            i.entity_id === entityId &&
+            i.rail === "vat" &&
+            i.hmrc_env === hmrcEnv &&
+            i.period_key === periodKey &&
+            liveStatuses.has(String(i.status)),
+        );
+      return Promise.resolve(match ? [match] : []);
+    }
+    if (text.includes("insert into hmrc_submission_intents")) {
+      const [
+        entityId,
+        hmrcEnv,
+        vrn,
+        periodKey,
+        approvedPayload,
+        payloadSha256,
+        clientReviewRevision,
+        operationId,
+        leaseExpiresAt,
+      ] = values;
+      const intent = {
+        id: `intent-${nextIntentId++}`,
+        entity_id: entityId,
+        rail: "vat",
+        hmrc_env: hmrcEnv,
+        taxpayer_id: vrn,
+        period_key: periodKey,
+        revision_number: 1,
+        prior_intent_id: null,
+        approved_payload: unwrap(approvedPayload),
+        payload_sha256: payloadSha256,
+        client_review_revision: clientReviewRevision,
+        status: "sending",
+        active_operation_id: operationId,
+        operation_expires_at: leaseExpiresAt,
+        hmrc_correlation_id: null,
+        authority_response: null,
+        failure_code: null,
+        failure_message: null,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+      intents.push(intent);
+      return Promise.resolve([{ id: intent.id }]);
+    }
+    if (text.includes("insert into hmrc_submission_attempts")) {
+      const [intentId, operationId, requestPath] = values;
+      const attempt = {
+        id: `attempt-${nextAttemptId++}`,
+        intent_id: intentId,
+        attempt_number: 1,
+        operation_id: operationId,
+        status: "sending",
+        request_path: requestPath,
+      };
+      attempts.push(attempt);
+      return Promise.resolve([{ id: attempt.id }]);
+    }
+    if (text.includes("update hmrc_submission_attempts")) {
+      const [status, outcomeCategory, httpStatus, corrId, authResp, errCode, errMsg, attemptId] = values;
+      const attempt = attempts.find((a) => a.id === attemptId);
+      if (attempt) {
+        Object.assign(attempt, {
+          status,
+          outcome_category: outcomeCategory,
+          http_status: httpStatus,
+          hmrc_correlation_id: corrId,
+          authority_response: unwrap(authResp),
+          error_code: errCode,
+          error_message: errMsg,
+        });
+      }
+      return Promise.resolve([]);
+    }
+    if (text.includes("update hmrc_submission_intents")) {
+      const [status, corrId, authResp, errCode, errMsg, intentId, operationId] = values;
+      const intent = intents.find(
+        (i) => i.id === intentId && i.active_operation_id === operationId,
+      );
+      if (intent) {
+        Object.assign(intent, {
+          status,
+          active_operation_id: null,
+          operation_expires_at: null,
+          hmrc_correlation_id: corrId ?? intent.hmrc_correlation_id,
+          authority_response: authResp !== null ? unwrap(authResp) : intent.authority_response,
+          failure_code: errCode,
+          failure_message: errMsg,
+          updated_at: new Date().toISOString(),
+        });
+      }
+      return Promise.resolve([]);
+    }
     throw new Error(`fakeSubmissionsDb: unrecognized query — ${text}`);
   }
   sql.json = (v: unknown) => ({ __json: v });
-  return { sql, rows };
+  return { sql, rows, intents, attempts };
 }
 
 async function freshVatApp() {

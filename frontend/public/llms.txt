@@ -1,0 +1,44 @@
+# TaxSorted
+
+> Sourced UK tax, public-money, charity and civic-accountability data plus bounded deterministic tax tools. One engine, two worlds: every rule a person reads has a clear machine contract or an explicit local-custody boundary.
+
+## Start here (no auth, no cookies, no session)
+
+- [Machine doorway overview (human & agent guide)](https://taxsorted.io/agents/): Side-by-side "Both worlds" parity map, starter curl recipes and hard walls.
+- [Agent wake orientation (JSON)](https://api.taxsorted.io/v1/wake): One-call deterministic orientation with live publication states, resource handles, walls and typed nextActions.
+- [Agent tool catalog (JSON, MCP-annotation compatible)](https://api.taxsorted.io/v1/agent/tools): Self-describing tool definitions with Draft 2020-12 JSON Schemas, auth scopes, review stops and validated synthetic examples.
+- [Flat machine manifest (text/plain)](https://api.taxsorted.io/agent.txt): Ordered XENIA-inspired key/value manifest (also mirrored at https://taxsorted.io/agent.txt and /.well-known/agent.txt).
+- [Public read OpenAPI 3.1](https://api.taxsorted.io/openapi-public.json): Bounded public-read contract without secured operations.
+- [Full OpenAPI 3.1](https://api.taxsorted.io/openapi.json): Complete API contract including credentialed stateless task slices.
+
+## Public read resources (GET / HEAD, CORS `*`, ETag)
+
+- [Open-data catalogue](https://api.taxsorted.io/v1/open-data) and [mixed-rights licence boundary](https://api.taxsorted.io/v1/open-data/rights)
+- [UK tax-expert capability registry](https://api.taxsorted.io/v1/uk/tax-expert): Distinguishes mapped, explained, classified, calculated, prepared and filed stages.
+- [Tax Position Passport JSON Schema](https://api.taxsorted.io/v1/uk/tax-expert/tax-position-passport/schema) and [synthetic MTD example](https://api.taxsorted.io/v1/uk/tax-expert/tax-position-passport/examples/mtd-income-tax)
+- [WhyGraph explanation framework](https://api.taxsorted.io/v1/why-graph) and [adopter index](https://api.taxsorted.io/v1/why-graph/adopters)
+- [UK tax identity framework](https://api.taxsorted.io/v1/tax-identity/uk) (human guide: https://taxsorted.io/uk/tax-identity/)
+- [UK professional tools contract](https://api.taxsorted.io/v1/uk/professional-tools)
+- [UK public-decision pathways](https://api.taxsorted.io/v1/politics/uk/public-decision-pathways) and [UK public-office pathways](https://api.taxsorted.io/v1/politics/uk/public-office-pathways) (close under politics bulk emergency stop)
+- [UK public-power case commons](https://api.taxsorted.io/v1/case-commons/uk) and [dispute agent guide](https://api.taxsorted.io/v1/case-commons/uk/agent)
+- [Public release ledger](https://api.taxsorted.io/v1/open-data/releases)
+
+## Stateless computation tools (server-to-server Bearer workspace key)
+
+- `POST https://api.taxsorted.io/v1/uk/sdlt/calculations` (scope: `sdlt:calculate`, OpenAPI: https://api.taxsorted.io/openapi/professional-tools-uk.json): Residential SDLT for one dwelling in England or Northern Ireland. Money in integer pence; complex, unknown or future-dated cases return `needs_review`.
+- `POST https://api.taxsorted.io/v1/uk/tax-expert/mtd-income-tax/assessments` (scope: `tax-expert:assess`, OpenAPI: https://api.taxsorted.io/openapi/tax-expert-uk.json): MTD for Income Tax readiness classification with `WhyGraph` and dated sources. Overdue source ledgers stop cleanly with `source_review_required`.
+- `GET https://api.taxsorted.io/v1/api-workspace` (no task scope): Inspect only the presented key's mode, scopes and expiry. Rejects query strings and request bodies with 400.
+
+Access boundary: operator-issued keys for existing design partners; no public self-service key provisioning, no browser Bearer CORS, no storage of request facts or results, and `usedForTraining: false`.
+
+## Browser-local & HMRC sandbox tools (not workspace-key APIs)
+
+- `/checkup` (My tax year), `/prepare` (2025-26 & 2026-27 return preparation), `/books` (money records), `/passport` (Tax Position Passport) and `/backups` (encrypted local backup/restore) stay on the user's device.
+- `/vat` connects only to HMRC's sandbox rail via a separate passkey-backed browser session; it is not approved for production filing.
+
+## Epistemic contract & hard walls
+
+- Supply literal `"unknown"` rather than guessing or substituting zero.
+- Publication gates, overdue-source stops (`source_review_required`) and emergency stops remain authoritative.
+- Errors use RFC 9457 (`application/problem+json`) or task error envelopes with typed `nextActions` and never echo request facts or query values.
+- Repository guides and issue trackers on GitHub require a GitHub account and repository collaborator access; direct HTTPS API endpoints above remain public.

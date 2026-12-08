@@ -1,9 +1,10 @@
 "use client";
 
-import { BarChart3, AlertTriangle } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { BarChart3 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { StatusStamp, type StatusStampKind } from "@/components/ui/status-stamp";
+import { AttentionNote } from "@/components/ui/attention-note";
 import type { ComplianceData, ScoreLevel } from "@/types/dashboard";
 
 interface ComplianceScoreProps {
@@ -11,38 +12,34 @@ interface ComplianceScoreProps {
   isLoading?: boolean;
 }
 
+/**
+ * Common Reader filing record summary (BRAND.md §4 & §12.5):
+ * replaces the green/yellow/red traffic-light ring with calm ink geometry,
+ * words-plus-edge status stamps, and brick attention only when overdue items
+ * actually exist.
+ */
 const SCORE_CONFIG: Record<
   ScoreLevel,
   {
     label: string;
-    textColor: string;
-    progressColor: string;
-    bgColor: string;
+    stampKind: StatusStampKind;
   }
 > = {
   excellent: {
-    label: "Excellent",
-    textColor: "text-green-600",
-    progressColor: "stroke-green-500",
-    bgColor: "bg-green-50",
+    label: "On track this year",
+    stampKind: "recorded",
   },
   good: {
-    label: "Good",
-    textColor: "text-yellow-600",
-    progressColor: "stroke-yellow-500",
-    bgColor: "bg-yellow-50",
+    label: "Mostly on time",
+    stampKind: "recorded",
   },
   "needs-improvement": {
-    label: "Needs Improvement",
-    textColor: "text-red-600",
-    progressColor: "stroke-red-500",
-    bgColor: "bg-red-50",
+    label: "NEEDS ATTENTION",
+    stampKind: "attention",
   },
   "no-data": {
-    label: "No data yet",
-    textColor: "text-gray-400",
-    progressColor: "stroke-gray-200",
-    bgColor: "bg-gray-50",
+    label: "NO DATA YET",
+    stampKind: "neutral",
   },
 };
 
@@ -63,15 +60,15 @@ export function ComplianceScore({ data, isLoading }: ComplianceScoreProps) {
   const hasData = data && data.score !== null;
 
   return (
-    <Card>
+    <Card className="border-line bg-surface">
       <CardHeader className="pb-2">
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <BarChart3 className="h-5 w-5 text-blue-500" />
+        <CardTitle className="flex items-center gap-2 text-lg text-ink">
+          <BarChart3 aria-hidden="true" className="h-5 w-5 text-ink-soft" />
           Filing record
         </CardTitle>
       </CardHeader>
       <CardContent className="text-center">
-        {/* Circular Progress */}
+        {/* Circular Progress — neutral ink on hairline track, never traffic-light colours */}
         <div className="relative mx-auto h-32 w-32">
           <svg
             className="h-32 w-32 -rotate-90 transform"
@@ -82,7 +79,6 @@ export function ComplianceScore({ data, isLoading }: ComplianceScoreProps) {
                 : "No filing record yet"
             }
           >
-            {/* Background circle */}
             <circle
               cx="64"
               cy="64"
@@ -90,9 +86,8 @@ export function ComplianceScore({ data, isLoading }: ComplianceScoreProps) {
               stroke="currentColor"
               strokeWidth="8"
               fill="none"
-              className="text-gray-200"
+              className="text-line"
             />
-            {/* Progress circle */}
             {hasData && (
               <circle
                 cx="64"
@@ -102,46 +97,41 @@ export function ComplianceScore({ data, isLoading }: ComplianceScoreProps) {
                 strokeWidth="8"
                 fill="none"
                 strokeLinecap="round"
-                className={config.progressColor}
+                className="text-ink"
                 strokeDasharray={`${((data.score ?? 0) / 100) * 352} 352`}
               />
             )}
           </svg>
-          {/* Score text */}
           <div className="absolute inset-0 flex items-center justify-center">
-            <span className={cn("text-3xl font-bold", config.textColor)}>
+            <span className="font-mono text-3xl font-bold tabular-nums text-ink">
               {hasData ? `${data.score}%` : "--"}
             </span>
           </div>
         </div>
 
-        {/* Label */}
-        <p className={cn("mt-4 font-medium", config.textColor)}>
-          {config.label}
-        </p>
+        <div className="mt-4 flex justify-center">
+          <StatusStamp kind={config.stampKind} label={config.label} />
+        </div>
 
-        {/* Stats */}
         {hasData ? (
           <>
-            <p className="mt-2 text-sm text-gray-600">
+            <p className="mt-3 text-sm text-ink-soft">
               {data.onTimeCount} of {data.totalCount} filings on time this year
             </p>
             {data.overdueCount > 0 && (
-              <p className="mt-2 flex items-center justify-center gap-1.5 text-sm text-red-600">
-                <AlertTriangle className="h-4 w-4" />
-                <span>
+              <AttentionNote role="status" title="Overdue" className="mt-3 text-left">
+                <p className="text-sm text-ink">
                   {data.overdueCount} overdue filing
-                  {data.overdueCount > 1 ? "s" : ""} - file now to improve
-                </span>
-              </p>
+                  {data.overdueCount > 1 ? "s" : ""} — review and file when ready.
+                </p>
+              </AttentionNote>
             )}
           </>
         ) : (
-          <p className="mt-2 text-sm text-gray-500">
-            Complete your first filing to see your compliance score
+          <p className="mt-3 text-sm text-ink-soft">
+            Complete your first filing to see your on-time record.
           </p>
         )}
-
       </CardContent>
     </Card>
   );
@@ -149,7 +139,7 @@ export function ComplianceScore({ data, isLoading }: ComplianceScoreProps) {
 
 function ComplianceScoreSkeleton() {
   return (
-    <Card>
+    <Card className="border-line bg-surface">
       <CardHeader className="pb-2">
         <div className="flex items-center gap-2">
           <Skeleton className="h-5 w-5 rounded" />
@@ -158,7 +148,7 @@ function ComplianceScoreSkeleton() {
       </CardHeader>
       <CardContent className="flex flex-col items-center">
         <Skeleton className="h-32 w-32 rounded-full" />
-        <Skeleton className="mt-4 h-5 w-24" />
+        <Skeleton className="mt-4 h-6 w-28" />
         <Skeleton className="mt-2 h-4 w-40" />
       </CardContent>
     </Card>

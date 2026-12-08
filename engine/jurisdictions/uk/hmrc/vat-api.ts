@@ -202,105 +202,16 @@ export async function getVATPenalties(
 }
 
 // ============================================================================
-// Utility: Calculate VAT Return Totals
+// Compatibility re-exports: pure VAT validation & totals live in ../vat/validation
+// (transport-free, PG-05) so browser bundles never acquire HMRC fetch helpers.
 // ============================================================================
-
-export function calculateVATReturnTotals(data: Partial<VATReturnData>): {
-  totalVatDue: number;
-  netVatDue: number;
-} {
-  const vatDueSales = data.vatDueSales || 0;
-  const vatDueAcquisitions = data.vatDueAcquisitions || 0;
-  const vatReclaimedCurrPeriod = data.vatReclaimedCurrPeriod || 0;
-
-  const totalVatDue = vatDueSales + vatDueAcquisitions;
-  const netVatDue = Math.abs(totalVatDue - vatReclaimedCurrPeriod);
-
-  return { totalVatDue, netVatDue };
-}
-
-// ============================================================================
-// Utility: Validate VAT Return Data
-// ============================================================================
-
-export interface ValidationResult {
-  valid: boolean;
-  errors: Array<{ field: string; message: string }>;
-}
-
-export function validateVATReturnData(data: VATReturnData): ValidationResult {
-  const errors: Array<{ field: string; message: string }> = [];
-
-  // Check required fields
-  if (!data.periodKey) {
-    errors.push({ field: "periodKey", message: "Period key is required" });
-  }
-
-  // Validate monetary amounts (max 2 decimal places, positive)
-  const monetaryFields: Array<keyof VATReturnData> = [
-    "vatDueSales",
-    "vatDueAcquisitions",
-    "vatReclaimedCurrPeriod",
-  ];
-
-  for (const field of monetaryFields) {
-    const value = data[field] as number;
-    if (typeof value !== "number" || isNaN(value)) {
-      errors.push({ field, message: `${field} must be a valid number` });
-    } else if (value < 0) {
-      errors.push({ field, message: `${field} cannot be negative` });
-    } else if (!Number.isFinite(value)) {
-      errors.push({ field, message: `${field} must be a finite number` });
-    }
-  }
-
-  // Validate whole number fields (Boxes 6-9)
-  const wholeNumberFields: Array<keyof VATReturnData> = [
-    "totalValueSalesExVAT",
-    "totalValuePurchasesExVAT",
-    "totalValueGoodsSuppliedExVAT",
-    "totalAcquisitionsExVAT",
-  ];
-
-  for (const field of wholeNumberFields) {
-    const value = data[field] as number;
-    if (typeof value !== "number" || isNaN(value)) {
-      errors.push({ field, message: `${field} must be a valid number` });
-    } else if (!Number.isInteger(value)) {
-      errors.push({ field, message: `${field} must be a whole number` });
-    } else if (value < 0) {
-      errors.push({ field, message: `${field} cannot be negative` });
-    }
-  }
-
-  // Validate calculation (Box 3 = Box 1 + Box 2)
-  const expectedTotalVatDue = (data.vatDueSales || 0) + (data.vatDueAcquisitions || 0);
-  if (Math.abs(data.totalVatDue - expectedTotalVatDue) > 0.01) {
-    errors.push({
-      field: "totalVatDue",
-      message: "Total VAT due must equal VAT on sales plus VAT on acquisitions",
-    });
-  }
-
-  // Validate netVatDue (Box 5 = |Box 3 - Box 4|)
-  const expectedNetVatDue = Math.abs(data.totalVatDue - (data.vatReclaimedCurrPeriod || 0));
-  if (Math.abs(data.netVatDue - expectedNetVatDue) > 0.01) {
-    errors.push({
-      field: "netVatDue",
-      message: "Net VAT must equal the absolute difference between total VAT and VAT reclaimed",
-    });
-  }
-
-  // Finalised must be true for submission
-  if (!data.finalised) {
-    errors.push({
-      field: "finalised",
-      message: "You must confirm the return is finalised before submission",
-    });
-  }
-
-  return {
-    valid: errors.length === 0,
-    errors,
-  };
-}
+export {
+  VAT_MONEY_CONTRACT,
+  calculateVATReturnTotals,
+  fingerprintVatReviewContext,
+  penceToExactPounds,
+  poundsToExactPence,
+  validateVATReturnData,
+  type ValidationResult,
+  type VatReviewContextInput,
+} from "../vat/validation";

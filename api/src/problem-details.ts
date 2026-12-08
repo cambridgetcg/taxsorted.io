@@ -146,6 +146,29 @@ export function noSuchDoorProblem(c: Context) {
         accepts: ["text/plain"],
         description: "Read the public machine doorway and its resource map.",
       },
+      {
+        id: "wake-oriented",
+        method: "GET",
+        href: "/v1/wake",
+        accepts: ["application/json"],
+        description:
+          "Read structured JSON orientation, publication states and typed next actions.",
+      },
+      {
+        id: "inspect-agent-tools",
+        method: "GET",
+        href: "/v1/agent/tools",
+        accepts: ["application/json"],
+        description:
+          "Inspect self-describing tool schemas, auth scopes and validated synthetic examples.",
+      },
+      {
+        id: "read-llms-txt",
+        method: "GET",
+        href: "/llms.txt",
+        accepts: ["text/markdown"],
+        description: "Read the concise Markdown guide for LLM and coding agents.",
+      },
     ],
   });
 }

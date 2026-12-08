@@ -66,6 +66,22 @@ describe("SiteNav", () => {
     expect(screen.getAllByRole("link")[0]).toBe(skip);
   });
 
+  it("names the home link in words and keeps the drawn lockup out of the accessibility tree", () => {
+    const { container } = render(<SiteNav />);
+
+    // jsdom applies no CSS, so the 2xl-only tagline joins the name here.
+    const home = screen.getByRole("link", { name: /^TaxSorted/ });
+    expect(home).toHaveAttribute("href", "/");
+    const drawings = home.querySelectorAll("svg");
+    expect(drawings).toHaveLength(2); // small below sm, regular from sm
+    for (const svg of drawings) {
+      expect(svg).toHaveAttribute("aria-hidden", "true");
+      expect(svg).toHaveAttribute("focusable", "false");
+    }
+    // The reader colour comes from :root only, so forced colours can win.
+    expect(container.innerHTML).not.toMatch(/--ts-mark-reader\s*:/);
+  });
+
   it("marks the door you are inside — across its whole route family", () => {
     // The MTD entry check belongs to the checklist while other ITSA tools live in Services.
     navigation.pathname = "/itsa/am-i-in/";
@@ -172,7 +188,10 @@ describe("SiteNav", () => {
       "/checkup",
     );
     expect(screen.getByRole("link", { name: "Money records" })).toHaveAttribute("href", "/books");
-    expect(screen.getByRole("combobox", { name: "Language" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Navigation language" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Navigation language" })).toHaveAccessibleDescription(
+      "Changes menu labels. Page content is in English.",
+    );
   });
 
   it("gives every door one plain line of scent in the menu — as description, not name noise", () => {
@@ -247,11 +266,15 @@ describe("SiteNav", () => {
   it("translates the new destinations without losing route state or the language control", () => {
     navigation.pathname = "/checkup/";
     render(<I18nProvider><SiteNav /></I18nProvider>);
-    fireEvent.change(screen.getByRole("combobox", { name: "Language" }), { target: { value: "ur" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Navigation language" }), { target: { value: "ur" } });
 
     expect(screen.getByRole("link", { name: "خدمات" })).toHaveAttribute("href", "/services");
     expect(screen.getByRole("link", { name: "میرا ٹیکس سال" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("combobox", { name: "زبان" })).toHaveValue("ur");
+    const urduSelect = screen.getByRole("combobox", { name: "نیویگیشن کی زبان" });
+    expect(urduSelect).toHaveValue("ur");
+    expect(urduSelect).toHaveAccessibleDescription("صرف نیویگیشن مینو کا ترجمہ ہوتا ہے؛ صفحے کا مواد انگریزی میں ہے۔");
     expect(document.documentElement).toHaveAttribute("dir", "rtl");
+    // The brand name is not translated; the home link keeps it.
+    expect(screen.getByRole("link", { name: /^TaxSorted/ })).toHaveAttribute("href", "/");
   });
 });

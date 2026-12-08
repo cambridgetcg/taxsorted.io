@@ -43,8 +43,7 @@ const exactGbp = new Intl.NumberFormat("en-GB", {
 
 const inputClass = [
   "mt-1 flex h-11 w-full rounded-lg border border-ink-soft bg-white px-3 py-2 text-base text-ink",
-  "placeholder:text-ink-soft focus-visible:outline-none focus-visible:ring-2",
-  "focus-visible:ring-accent focus-visible:ring-offset-2",
+  "placeholder:text-ink-faint",
 ].join(" ");
 
 function optionalPence(raw: string): number | "invalid" {
@@ -77,14 +76,14 @@ function ResultCard({
   tone?: "plain" | "good" | "attention";
 }) {
   const toneClass = tone === "good"
-    ? "border-accent/40 bg-accent-soft"
+    ? "border-[1.5px] border-solid border-line-strong bg-surface"
     : tone === "attention"
-      ? "border-amber-300 bg-amber-50"
-      : "border-line bg-white";
+      ? "border-[1.5px] border-solid border-warm/40 bg-warm/5"
+      : "border-[1.5px] border-dashed border-line-strong bg-surface-muted";
   return (
-    <article className={`rounded-2xl border p-5 ${toneClass}`}>
-      <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{title}</p>
-      <h4 className="mt-2 text-xl font-semibold text-ink">{headline}</h4>
+    <article className={`rounded-2xl p-5 ${toneClass}`}>
+      <p className={`font-mono text-xs font-semibold uppercase tracking-[0.12em] ${tone === "attention" ? "text-warm" : "text-ink-soft"}`}>{title}</p>
+      <h4 className="mt-2 font-mono text-xl font-semibold tabular-nums text-ink">{headline}</h4>
       <p className="mt-2 text-sm text-ink-soft">{body}</p>
     </article>
   );
@@ -291,10 +290,15 @@ export function PersonalThresholdCheck() {
             aria-live="assertive"
             aria-atomic="true"
             className={errorSummary.length > 0
-              ? "rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-800"
+              ? "rounded-2xl border-[1.5px] border-warm/40 bg-warm/5 p-4 text-sm text-ink"
               : "sr-only"}
           >
-            {errorSummary.length > 0 ? `Check the form: ${errorSummary.join(" ")}` : ""}
+            {errorSummary.length > 0 ? (
+              <>
+                <span className="font-semibold text-warm">Check the form:</span>{" "}
+                {errorSummary.join(" ")}
+              </>
+            ) : ""}
           </div>
           <fieldset>
             <legend className="text-lg font-semibold text-ink">1. Work out your adjusted net income (ANI)</legend>
@@ -317,7 +321,7 @@ export function PersonalThresholdCheck() {
                   aria-invalid={errors.totalIncome ? true : undefined}
                   aria-describedby={errors.totalIncome ? `${id}-income-error` : undefined}
                 />
-                {errors.totalIncome ? <span id={`${id}-income-error`} className="mt-1 block text-sm text-red-700">{errors.totalIncome}</span> : null}
+                {errors.totalIncome ? <span id={`${id}-income-error`} className="mt-1 block text-sm font-medium text-warm">{errors.totalIncome}</span> : null}
               </label>
               <label className="text-base font-medium text-ink" htmlFor={`${id}-pension`}>
                 Money you paid into your pension from your bank account (£, optional)
@@ -331,7 +335,7 @@ export function PersonalThresholdCheck() {
                   aria-invalid={errors.pensionNet ? true : undefined}
                   aria-describedby={errors.pensionNet ? `${id}-pension-error` : undefined}
                 />
-                {errors.pensionNet ? <span id={`${id}-pension-error`} className="mt-1 block text-sm text-red-700">{errors.pensionNet}</span> : null}
+                {errors.pensionNet ? <span id={`${id}-pension-error`} className="mt-1 block text-sm font-medium text-warm">{errors.pensionNet}</span> : null}
               </label>
               <label className="text-base font-medium text-ink" htmlFor={`${id}-gift-aid`}>
                 Gift Aid donations you paid from your bank account (£, optional)
@@ -345,7 +349,7 @@ export function PersonalThresholdCheck() {
                   aria-invalid={errors.giftAidNet ? true : undefined}
                   aria-describedby={errors.giftAidNet ? `${id}-gift-error` : undefined}
                 />
-                {errors.giftAidNet ? <span id={`${id}-gift-error`} className="mt-1 block text-sm text-red-700">{errors.giftAidNet}</span> : null}
+                {errors.giftAidNet ? <span id={`${id}-gift-error`} className="mt-1 block text-sm font-medium text-warm">{errors.giftAidNet}</span> : null}
               </label>
             </div>
             <p className="mt-3 text-sm text-ink-soft">
@@ -406,7 +410,7 @@ export function PersonalThresholdCheck() {
                   Enter 0 if no payments were received or they were opted out for the full year.
                   Use HMRC for part-year awards or opt-outs.
                 </span>
-                {errors.childBenefitChildren ? <span id={`${id}-benefit-children-error`} className="mt-1 block text-sm text-red-700">{errors.childBenefitChildren}</span> : null}
+                {errors.childBenefitChildren ? <span id={`${id}-benefit-children-error`} className="mt-1 block text-sm font-medium text-warm">{errors.childBenefitChildren}</span> : null}
               </label>
               <label className="text-base font-medium text-ink" htmlFor={`${id}-hicbc-partner-mode`}>
                 Partner situation for this charge (HICBC)
@@ -431,7 +435,7 @@ export function PersonalThresholdCheck() {
                   <option value="known">Partner — I know their ANI</option>
                   <option value="unknown">Partner — their ANI is unknown</option>
                 </select>
-                {errors.hicbcPartnerMode ? <span id={`${id}-hicbc-partner-mode-error`} className="mt-1 block text-sm text-red-700">{errors.hicbcPartnerMode}</span> : null}
+                {errors.hicbcPartnerMode ? <span id={`${id}-hicbc-partner-mode-error`} className="mt-1 block text-sm font-medium text-warm">{errors.hicbcPartnerMode}</span> : null}
               </label>
               {hicbcPartnerMode === "known" ? (
                 <label className="text-base font-medium text-ink" htmlFor={`${id}-hicbc-partner-income`}>
@@ -451,7 +455,7 @@ export function PersonalThresholdCheck() {
                   <span id={`${id}-hicbc-partner-precision`} className="mt-1 block text-xs font-normal text-ink-soft">
                     A rough figure is fine — whole pounds work, like 75,000.
                   </span>
-                  {errors.hicbcPartnerAni ? <span id={`${id}-hicbc-partner-error`} className="mt-1 block text-sm text-red-700">{errors.hicbcPartnerAni}</span> : null}
+                  {errors.hicbcPartnerAni ? <span id={`${id}-hicbc-partner-error`} className="mt-1 block text-sm font-medium text-warm">{errors.hicbcPartnerAni}</span> : null}
                 </label>
               ) : <div />}
               {Number(childBenefitChildren) > 0 ? (
@@ -474,7 +478,7 @@ export function PersonalThresholdCheck() {
                     {hicbcPartnerMode !== "none" ? <option value="partner">My partner did</option> : null}
                     <option value="someone-else">Someone outside this pair</option>
                   </select>
-                  {errors.claimant ? <span id={`${id}-claimant-error`} className="mt-1 block text-sm text-red-700">{errors.claimant}</span> : null}
+                  {errors.claimant ? <span id={`${id}-claimant-error`} className="mt-1 block text-sm font-medium text-warm">{errors.claimant}</span> : null}
                 </label>
               ) : <div />}
             </div>
@@ -518,7 +522,7 @@ export function PersonalThresholdCheck() {
                   aria-invalid={errors.ordinaryChildcareChildren ? true : undefined}
                   aria-describedby={errors.ordinaryChildcareChildren ? `${id}-childcare-ordinary-error` : undefined}
                 />
-                {errors.ordinaryChildcareChildren ? <span id={`${id}-childcare-ordinary-error`} className="mt-1 block text-sm text-red-700">{errors.ordinaryChildcareChildren}</span> : null}
+                {errors.ordinaryChildcareChildren ? <span id={`${id}-childcare-ordinary-error`} className="mt-1 block text-sm font-medium text-warm">{errors.ordinaryChildcareChildren}</span> : null}
               </label>
               <label className="text-base font-medium text-ink" htmlFor={`${id}-childcare-disabled`}>
                 Disabled children (do not include them above)
@@ -550,7 +554,7 @@ export function PersonalThresholdCheck() {
                   aria-invalid={errors.disabledChildcareChildren ? true : undefined}
                   aria-describedby={errors.disabledChildcareChildren ? `${id}-childcare-disabled-error` : undefined}
                 />
-                {errors.disabledChildcareChildren ? <span id={`${id}-childcare-disabled-error`} className="mt-1 block text-sm text-red-700">{errors.disabledChildcareChildren}</span> : null}
+                {errors.disabledChildcareChildren ? <span id={`${id}-childcare-disabled-error`} className="mt-1 block text-sm font-medium text-warm">{errors.disabledChildcareChildren}</span> : null}
               </label>
               <label className="text-base font-medium text-ink" htmlFor={`${id}-childcare-partner-mode`}>
                 Partner situation for Tax-Free Childcare
@@ -573,7 +577,7 @@ export function PersonalThresholdCheck() {
                   <option value="known">Partner — I know their ANI</option>
                   <option value="unknown">Partner — their ANI is unknown</option>
                 </select>
-                {errors.taxFreeChildcarePartnerMode ? <span id={`${id}-childcare-partner-mode-error`} className="mt-1 block text-sm text-red-700">{errors.taxFreeChildcarePartnerMode}</span> : null}
+                {errors.taxFreeChildcarePartnerMode ? <span id={`${id}-childcare-partner-mode-error`} className="mt-1 block text-sm font-medium text-warm">{errors.taxFreeChildcarePartnerMode}</span> : null}
               </label>
               {taxFreeChildcarePartnerMode === "known" ? (
                 <label className="text-base font-medium text-ink" htmlFor={`${id}-childcare-partner-income`}>
@@ -593,7 +597,7 @@ export function PersonalThresholdCheck() {
                   <span id={`${id}-childcare-partner-precision`} className="mt-1 block text-xs font-normal text-ink-soft">
                     A rough figure is fine — whole pounds work, like 75,000.
                   </span>
-                  {errors.taxFreeChildcarePartnerAni ? <span id={`${id}-childcare-partner-error`} className="mt-1 block text-sm text-red-700">{errors.taxFreeChildcarePartnerAni}</span> : null}
+                  {errors.taxFreeChildcarePartnerAni ? <span id={`${id}-childcare-partner-error`} className="mt-1 block text-sm font-medium text-warm">{errors.taxFreeChildcarePartnerAni}</span> : null}
                 </label>
               ) : <div />}
             </div>
@@ -601,7 +605,7 @@ export function PersonalThresholdCheck() {
 
           <button
             type="submit"
-            className="inline-flex h-11 items-center justify-center rounded-lg bg-accent px-6 text-base font-medium text-white transition hover:bg-accent-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+            className="inline-flex h-11 items-center justify-center rounded-lg bg-accent px-6 text-base font-medium text-white transition hover:bg-accent-deep"
           >
             Check my thresholds
           </button>
@@ -613,8 +617,10 @@ export function PersonalThresholdCheck() {
 
       {result && ani !== null && pa && hicbc && tfc ? (
         <div className="mt-6 rounded-3xl border border-line bg-paper p-5 sm:p-7">
-          <p className="text-sm font-semibold uppercase tracking-wide text-accent">Your adjusted net income (ANI)</p>
-          <h3 className="mt-2 text-4xl font-bold tracking-tight text-ink">{aniDisplay}</h3>
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-ink-soft">Your adjusted net income (ANI)</p>
+          <h3 className="mt-2 font-mono text-4xl font-bold tracking-tight tabular-nums text-ink">
+            <span className="ts-highlight">{aniDisplay}</span>
+          </h3>
           <p className="mt-2 text-base text-ink-soft">
             The Child Benefit clawback starts above £60,000. The Personal Allowance taper starts
             above £100,000; £100,000 exactly remains inside Tax-Free Childcare&apos;s per-person limit.
@@ -656,7 +662,7 @@ export function PersonalThresholdCheck() {
           </div>
 
           {overOneHundredThousandQuarterPence > 0 ? (
-            <div className="mt-5 rounded-2xl border border-accent/30 bg-accent-soft p-5 text-base text-ink">
+            <div className="mt-5 rounded-2xl border-[1.5px] border-line-strong bg-surface p-5 text-base text-ink">
               <strong>Practical distance back to £100,000: {gbp(distanceToOneHundredThousandPence)} gross ANI.</strong>{" "}
               A relief-at-source pension payment is grossed up, so the equivalent net payment
               would be about {gbp(Math.ceil(distanceToOneHundredThousandPence * 0.8))}—but annual allowance,

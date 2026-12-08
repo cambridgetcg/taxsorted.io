@@ -35,6 +35,23 @@ export default function CheckupPage() {
       <Suspense fallback={<p className="mt-10 text-ink-soft">Loading your checklist…</p>}>
         <CheckupClient />
       </Suspense>
+      <nav
+        aria-label="Related tax-year tools"
+        className="mt-12 flex flex-wrap gap-x-6 gap-y-2 border-t border-line pt-6 text-sm font-semibold text-accent"
+      >
+        <Link href="/prepare" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-accent-deep">
+          Prepare my tax return
+        </Link>
+        <Link href="/file" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-accent-deep">
+          File and pay routes
+        </Link>
+        <Link href="/passport" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-accent-deep">
+          Tax Position Passport
+        </Link>
+        <Link href="/backups" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-accent-deep">
+          Back up this workspace
+        </Link>
+      </nav>
     </div>
   );
 }

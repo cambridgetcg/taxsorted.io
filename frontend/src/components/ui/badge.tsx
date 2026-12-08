@@ -3,21 +3,30 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 /**
- * Status badge. Text is text-sm (14px) — the one place small type is allowed —
- * and the green/yellow pairs use the -800 shades so contrast clears WCAG AA
- * with room to spare. Neutral variants use the real theme tokens.
+ * Common Reader status badge (docs/design/brand/BRAND.md §4).
+ *
+ * Uses words plus edge shape rather than green/yellow/red/blue traffic-light
+ * washes. Legacy variant names (`success`, `warning`, `error`, `info`) remain
+ * supported so existing callers keep working while moving onto the Common
+ * Reader vocabulary:
+ * - solid `line-strong` for recorded/confirmed states;
+ * - dashed `line-strong` for provisional, sandbox, or in-progress states;
+ * - brick (`warm`) tint + edge + text for attention states.
  */
 const badgeVariants = cva(
-  "inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-medium transition-colors",
+  "inline-flex items-center rounded-lg px-2.5 py-0.5 text-sm font-medium transition-colors",
   {
     variants: {
       variant: {
-        default: "bg-line text-ink",
-        success: "bg-green-100 text-green-800",
-        warning: "bg-yellow-100 text-yellow-800",
-        error: "bg-red-100 text-red-800",
-        info: "bg-blue-100 text-blue-800",
-        outline: "border border-line text-ink-soft",
+        default: "border border-line bg-surface-muted text-ink",
+        success: "border-[1.5px] border-solid border-line-strong bg-surface text-ink",
+        recorded: "border-[1.5px] border-solid border-line-strong bg-surface text-ink",
+        warning: "border-[1.5px] border-dashed border-line-strong bg-paper text-ink",
+        notFinal: "border-[1.5px] border-dashed border-line-strong bg-paper font-mono text-xs font-bold uppercase tracking-[0.12em] text-ink",
+        error: "border-[1.5px] border-solid border-warm/40 bg-warm/5 font-semibold text-warm",
+        attention: "border-[1.5px] border-solid border-warm/40 bg-warm/5 font-semibold text-warm",
+        info: "border-[1.5px] border-dashed border-line-strong bg-surface-muted text-ink",
+        outline: "border border-line-strong bg-transparent text-ink-soft",
       },
     },
     defaultVariants: {
@@ -27,12 +36,12 @@ const badgeVariants = cva(
 );
 
 export interface BadgeProps
-  extends React.HTMLAttributes<HTMLDivElement>,
+  extends React.HTMLAttributes<HTMLSpanElement>,
     VariantProps<typeof badgeVariants> {}
 
 function Badge({ className, variant, ...props }: BadgeProps) {
   return (
-    <div className={cn(badgeVariants({ variant }), className)} {...props} />
+    <span className={cn(badgeVariants({ variant }), className)} {...props} />
   );
 }
 

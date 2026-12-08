@@ -27,6 +27,10 @@ import {
   formatPreparationActionPlan,
   type PreparationAction,
 } from "@/lib/preparation-action-plan";
+import {
+  HANDOVER_AND_COPY_OPTIONS,
+  contextualPreparationLinks,
+} from "@/lib/tax-flow-guidance";
 import { EmploymentCard, fieldClass, helpLinkClass } from "./employment-card";
 import { PreparationActionPlan } from "./preparation-action-plan";
 
@@ -1090,6 +1094,31 @@ export function PrepareClient({ requestedYear = "2025-26", requestedView }: { re
                     document labels, tasks and questions are included. Figures and employment notes
                     are optional below.
                   </p>
+                  <details className="mt-4 rounded-xl border border-line bg-paper p-4">
+                    <summary className="min-h-11 cursor-pointer py-1 text-sm font-semibold text-ink">
+                      Which copy or handover do you need?
+                    </summary>
+                    <dl className="mt-3 space-y-3 border-t border-line pt-3 text-sm leading-6">
+                      {HANDOVER_AND_COPY_OPTIONS.map((option) => (
+                        <div key={option.id}>
+                          <dt className="font-semibold text-ink">
+                            {option.title}{" "}
+                            <span className="font-normal text-ink-soft">
+                              ({option.format})
+                            </span>
+                          </dt>
+                          <dd className="mt-1 text-ink-soft">
+                            {option.scope} {option.custody}{" "}
+                            {option.id !== "preparation-summary" && (
+                              <Link href={option.href} className="font-semibold text-accent underline underline-offset-4">
+                                {option.actionLabel}
+                              </Link>
+                            )}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </details>
                   <div className="mt-4 space-y-2">
                     <label className="flex min-h-11 items-center gap-3 text-sm text-ink">
                       <input
@@ -1168,6 +1197,41 @@ export function PrepareClient({ requestedYear = "2025-26", requestedView }: { re
                       </Button>
                     </>
                   )}
+                </section>
+                <section
+                  aria-labelledby="related-tools-title"
+                  className="mt-8 rounded-2xl border border-line bg-paper p-5"
+                >
+                  <h3
+                    id="related-tools-title"
+                    className="text-xl font-semibold text-ink"
+                  >
+                    Continue in related TaxSorted tools
+                  </h3>
+                  <p className="mt-2 text-sm leading-6 text-ink-soft">
+                    These links reflect your current answers on this page. Opening
+                    another tool never copies your draft, saves automatically or
+                    sends anything to HMRC.
+                  </p>
+                  <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+                    {contextualPreparationLinks(draft).map((item) => (
+                      <li
+                        key={item.id}
+                        className="flex flex-col rounded-xl border border-line bg-surface p-4"
+                      >
+                        <p className="font-semibold text-ink">{item.title}</p>
+                        <p className="mt-1 grow text-sm leading-6 text-ink-soft">
+                          {item.detail}
+                        </p>
+                        <Link
+                          href={item.href}
+                          className={`${helpLinkClass} mt-2 text-sm`}
+                        >
+                          {item.actionLabel} →
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
                 </section>
               </>
             )}

@@ -52,4 +52,20 @@ describe("File and pay page", () => {
     expect(screen.getByText(/A click or pre-send failure is not submitted/i)).toBeVisible();
     expect(screen.getByText(/Merely knowing the amount is not settlement/i)).toBeVisible();
   });
+
+  it("clarifies the three handover and backup choices in a closed disclosure", () => {
+    render(<FilePage />);
+    const disclosure = screen
+      .getByText("Choosing between a summary, a Tax Position Passport and a backup")
+      .closest("details");
+    expect(disclosure).not.toHaveAttribute("open");
+    fireEvent.click(screen.getByText("Choosing between a summary, a Tax Position Passport and a backup"));
+    expect(screen.getByText("Year-specific preparation summary", { selector: "dt" })).toBeVisible();
+    expect(screen.getByText("Tax Position Passport", { selector: "dt" })).toBeVisible();
+    expect(screen.getByText("Encrypted workspace backup", { selector: "dt" })).toBeVisible();
+    expect(screen.getByRole("link", { name: /open workspace backups/i })).toHaveAttribute(
+      "href",
+      "/backups",
+    );
+  });
 });

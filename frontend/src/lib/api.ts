@@ -353,12 +353,43 @@ async function call<T>(path: string, init?: RequestInit & { fraud?: boolean }): 
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const b = body as { error?: string; message?: string; detail?: unknown };
+    const b = body as {
+      error?: string;
+      message?: string;
+      detail?: unknown;
+      deliveryOutcome?: unknown;
+      intentId?: unknown;
+      attemptId?: unknown;
+      hmrcCorrelationId?: unknown;
+      revisionNumber?: unknown;
+      issues?: unknown;
+    };
     const message = b.message || `Request failed (${res.status})`;
-    if (b.error === "signed_out") {
-      throw new SignedOutError(message, b.detail);
+    const structured: Record<string, unknown> = {};
+    for (const key of [
+      "deliveryOutcome",
+      "intentId",
+      "attemptId",
+      "hmrcCorrelationId",
+      "revisionNumber",
+      "issues",
+    ] as const) {
+      if (b[key] !== undefined) structured[key] = b[key];
     }
-    throw new ApiError(res.status, b.error || `http_${res.status}`, message, b.detail);
+    let detail: unknown = b.detail;
+    if (Object.keys(structured).length > 0) {
+      if (b.detail && typeof b.detail === "object" && !Array.isArray(b.detail)) {
+        detail = { ...(b.detail as Record<string, unknown>), ...structured };
+      } else if (b.detail !== undefined && b.detail !== null) {
+        detail = { rawDetail: b.detail, ...structured };
+      } else {
+        detail = structured;
+      }
+    }
+    if (b.error === "signed_out") {
+      throw new SignedOutError(message, detail);
+    }
+    throw new ApiError(res.status, b.error || `http_${res.status}`, message, detail);
   }
   return body as T;
 }
@@ -488,7 +519,7 @@ export const api = {
     }),
 
   disconnect: (id: string, rail: Rail) =>
-    call<{ disconnected: true; rail: Rail }>(
+    call<{ disconnected: true; rail: Rail; revocation?: "uncertain" }>(
       `/v1/hmrc/connection/${id}?rail=${encodeURIComponent(rail)}`,
       { method: "DELETE" }
     ),

@@ -115,4 +115,47 @@ describe("VAT cockpit boundary", () => {
     expect(await screen.findByRole("link", { name: /connect at hmrc/i })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /disconnect from hmrc/i })).not.toBeInTheDocument();
   });
+
+  it("surfaces an honest notice when HMRC revocation could not be confirmed", async () => {
+    navigationMocks.query = "e=e1";
+    apiMocks.disconnect.mockResolvedValueOnce({
+      disconnected: true,
+      rail: "vat",
+      revocation: "uncertain",
+    });
+    apiMocks.getEntity
+      .mockResolvedValueOnce({
+        entity: {
+          id: "e1",
+          name: "Example Ltd",
+          kind: "business",
+          vrn: "123456789",
+          nino: null,
+          created_at: "2026-01-01T00:00:00.000Z",
+          connected: true,
+          connections: { vat: true, itsa: false },
+          hmrc_env: "sandbox",
+        },
+      })
+      .mockResolvedValue({
+        entity: {
+          id: "e1",
+          name: "Example Ltd",
+          kind: "business",
+          vrn: "123456789",
+          nino: null,
+          created_at: "2026-01-01T00:00:00.000Z",
+          connected: false,
+          connections: { vat: false, itsa: false },
+          hmrc_env: "sandbox",
+        },
+      });
+
+    render(<VatCockpitPage />);
+    fireEvent.click(await screen.findByRole("button", { name: /disconnect from hmrc/i }));
+
+    expect(
+      await screen.findByText(/revocation could not be confirmed/i),
+    ).toBeInTheDocument();
+  });
 });

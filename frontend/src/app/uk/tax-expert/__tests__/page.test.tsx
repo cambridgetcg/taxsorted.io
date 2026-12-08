@@ -58,4 +58,16 @@ describe("UK tax expert page shell", () => {
     expect(trail).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Check" })).toHaveAttribute("href", "/checkup");
   });
+
+  it("avoids leading with the past 7 August 2026 deadline and links agents to the machine doorway", () => {
+    const { container } = render(<UkTaxExpertPage />);
+    const text = container.textContent ?? "";
+
+    expect(text).not.toContain("is due 7 August 2026");
+    expect(text).toContain("6 April 2026");
+    expect(screen.getByRole("link", { name: /machine doorway guide/i })).toHaveAttribute("href", "/agents");
+    expect(screen.getByRole("link", { name: /agent tool catalog/i })).toHaveAttribute("href", "https://api.taxsorted.io/v1/agent/tools");
+    expect(screen.getByRole("link", { name: "/llms.txt" })).toHaveAttribute("href", "/llms.txt");
+    expect(screen.getByRole("link", { name: "/agent.txt" })).toHaveAttribute("href", "/agent.txt");
+  });
 });

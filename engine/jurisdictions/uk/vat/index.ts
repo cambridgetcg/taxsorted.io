@@ -10,7 +10,7 @@
 //   summary.headline // "You owe HMRC £500.00"
 
 import type { VATReturnData } from "./types";
-import { validateVATReturnData, type ValidationResult } from "../hmrc/vat-api";
+import { validateVATReturnData, type ValidationResult } from "./validation";
 import { computeReturnFromTransactions, type Transaction } from "./compute";
 import { summarizeReturn, type VatReturnSummary } from "./summary";
 
@@ -26,8 +26,8 @@ export * from "./explain";
 export * from "./guided";
 export * from "./detailed";
 export * from "./example-amount";
-// Re-export HMRC-contract validation so the engine is one import surface.
-export { validateVATReturnData, calculateVATReturnTotals } from "../hmrc/vat-api";
+// Transport-free VAT validation & totals live in ./validation (PG-05).
+export * from "./validation";
 
 export interface PreparedVatReturn {
   data: VATReturnData;
