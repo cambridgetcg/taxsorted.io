@@ -1,0 +1,46 @@
+name: Source freshness monitor
+
+# Runs daily to alert 14 days before any tracked primary-source admission
+# expires (preventing silent `source_review_required` stops on paid API routes).
+# Advisory-only checks also run on PRs/pushes without blocking emergency fixes.
+on:
+  schedule:
+    - cron: "0 8 * * *"
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: "Ledgers to gate on: paid-api (default) or all"
+        required: false
+        type: choice
+        options:
+          - paid-api
+          - all
+        default: paid-api
+      warn_days:
+        description: "Pre-expiry alert threshold in calendar days"
+        required: false
+        type: string
+        default: "14"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: taxsorted-source-freshness
+  cancel-in-progress: true
+
+jobs:
+  check-freshness:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Report full source-freshness table (advisory)
+        run: node scripts/check-source-freshness.mjs --warn-days="${{ inputs.warn_days || '14' }}" --scope=all --fail-on=none
+
+      - name: Enforce 14-day pre-expiry gate on selected scope
+        run: node scripts/check-source-freshness.mjs --warn-days="${{ inputs.warn_days || '14' }}" --scope="${{ inputs.scope || 'paid-api' }}" --fail-on=expiring

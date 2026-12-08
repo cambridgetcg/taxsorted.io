@@ -884,3 +884,57 @@ describe("config.accounting — synthetic proof and independent stops", () => {
     expect(() => assertBootConfig()).toThrow(/ACCOUNTING_TOKEN_KEYS/u);
   });
 });
+
+describe("apiBilling fail-closed configuration", () => {
+  it("defaults enforcement to off and checkout intake to closed", async () => {
+    vi.stubEnv("API_BILLING_ENFORCEMENT", "");
+    vi.stubEnv("API_BILLING_CHECKOUT_INTAKE", "");
+    vi.stubEnv("API_STRIPE_SECRET_KEY", "");
+    vi.stubEnv("API_STRIPE_WEBHOOK_SECRET", "");
+
+    const { config } = await import("../config.js");
+
+    expect(config.apiBilling).toMatchObject({
+      enforcement: "off",
+      checkoutIntakeRequested: "closed",
+      checkoutIntake: "closed",
+      environment: "test",
+      stripeKeyEnvironment: null,
+      webhookConfigured: false,
+    });
+  });
+
+  it("fails closed when live checkout intake is paired with a test key or missing webhook secret", async () => {
+    vi.stubEnv("DATABASE_URL", "postgres://x");
+    vi.stubEnv("TOKEN_KEY", "a".repeat(64));
+    vi.stubEnv("API_BILLING_CHECKOUT_INTAKE", "live");
+    vi.stubEnv("API_STRIPE_SECRET_KEY", "sk_test_wrong_mode");
+    vi.stubEnv("API_STRIPE_WEBHOOK_SECRET", "whsec_test_123");
+
+    const { assertBootConfig, config } = await import("../config.js");
+
+    expect(config.apiBilling.checkoutIntake).toBe("closed");
+    expect(config.apiBilling.webhookConfigured).toBe(false);
+    expect(() => assertBootConfig()).toThrow(/API_STRIPE_SECRET_KEY/u);
+  });
+
+  it("opens test checkout intake only when test Stripe key and webhook secret match", async () => {
+    vi.stubEnv("DATABASE_URL", "postgres://x");
+    vi.stubEnv("TOKEN_KEY", "a".repeat(64));
+    vi.stubEnv("API_BILLING_ENFORCEMENT", "enforce");
+    vi.stubEnv("API_BILLING_CHECKOUT_INTAKE", "test");
+    vi.stubEnv("API_STRIPE_SECRET_KEY", "sk_test_valid_mode");
+    vi.stubEnv("API_STRIPE_WEBHOOK_SECRET", "whsec_test_valid");
+
+    const { assertBootConfig, config } = await import("../config.js");
+
+    expect(config.apiBilling).toMatchObject({
+      enforcement: "enforce",
+      checkoutIntake: "test",
+      environment: "test",
+      stripeKeyEnvironment: "test",
+      webhookConfigured: true,
+    });
+    expect(() => assertBootConfig()).not.toThrow();
+  });
+});

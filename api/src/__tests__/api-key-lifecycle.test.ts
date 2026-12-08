@@ -210,6 +210,7 @@ describe("API key lifecycle", () => {
       [{ database_now: DATABASE_NOW }],
       [{ workspace_id: WORKSPACE_ID }],
       [createdKeyRow()],
+      [],
     ]);
     const result = await createWorkspaceWithFirstKey(
       database,
@@ -273,6 +274,7 @@ describe("API key lifecycle", () => {
       [workspaceRow()],
       [{ database_now: DATABASE_NOW }],
       [createdKeyRow()],
+      [],
     ]);
     const issued = await issueApiKey(
       database,
@@ -352,6 +354,7 @@ describe("API key lifecycle", () => {
     const database = new FakeSql([
       ...mutationPrelude(source),
       [createdKeyRow()],
+      [],
     ]);
     const rotated = await rotateApiKey(
       database,
@@ -474,6 +477,7 @@ describe("API key lifecycle", () => {
       ...mutationPrelude(),
       [{ key_id: NEW_KEY_ID }],
       [{ revoked_at: revokedAt }],
+      [],
     ]);
     await expect(
       revokeApiKey(database, {
@@ -495,17 +499,20 @@ describe("API key lifecycle", () => {
     const database = new FakeSql([
       ...mutationPrelude(),
       [{ revoked_at: revokedAt }],
+      [],
     ]);
     await revokeApiKey(database, {
       keyId: KEY_ID,
       confirmPrefix: "ts_test_aaaaaaaa",
       allowLastKey: true,
     });
-    expect(database.queries).toHaveLength(5);
+    expect(database.queries).toHaveLength(6);
     expect(database.queries[4]?.values).toEqual([
       KEY_ID,
       "ts_test_aaaaaaaa",
     ]);
+    expect(database.queries[5]?.text).toContain("insert into api_key_audit_events");
+    expect(database.queries[5]?.values).toContain("key_revoked");
   });
 
   it("lets the explicit off-switch revoke legacy rows with unsafe display metadata", async () => {
@@ -519,6 +526,7 @@ describe("API key lifecycle", () => {
         }),
       ),
       [{ revoked_at: revokedAt }],
+      [],
     ]);
     await expect(
       revokeApiKey(database, {
@@ -527,7 +535,8 @@ describe("API key lifecycle", () => {
         allowLastKey: true,
       }),
     ).resolves.toMatchObject({ changed: true });
-    expect(database.queries).toHaveLength(5);
+    expect(database.queries).toHaveLength(6);
+    expect(database.queries[5]?.text).toContain("insert into api_key_audit_events");
   });
 
   it("requires the exact boolean true for the last-key off-switch", async () => {
@@ -545,6 +554,7 @@ describe("API key lifecycle", () => {
     const database = new FakeSql([
       ...mutationPrelude(),
       [createdKeyRow()],
+      [],
     ]);
     const output: string[] = [];
     const migrate = vi.fn(async () => {});
@@ -727,6 +737,7 @@ describe("create API key CLI", () => {
       [{ database_now: DATABASE_NOW }],
       [{ workspace_id: WORKSPACE_ID }],
       [createdKeyRow()],
+      [],
     ]);
     const output: string[] = [];
     const close = vi.fn(async () => {});

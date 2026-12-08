@@ -65,3 +65,33 @@ export const mtdIncomeTaxAssessmentRequestExample = {
   },
   reporting: { updatePeriod: "standard" },
 } as const;
+
+export const personalTaxThresholdRequestExample = {
+  taxYear: "2026-27",
+  individual: {
+    totalTaxableIncomePence: 11_200_000,
+    netIncomeDeductionsPence: 0,
+    reliefAtSourcePensionContributionsNetPence: 960_000,
+    giftAidDonationsNetPence: 0,
+    tradeUnionOrPoliceReliefAddBackPence: 0,
+  },
+  hicbcPartner: { status: "none" },
+  taxFreeChildcarePartner: { status: "none" },
+  annualChildBenefitPence: 225_160,
+  childBenefitClaimant: "individual",
+  taxFreeChildcareChildren: { ordinary: 2, disabled: 0 },
+} as const;
+
+export const vatValidationRequestExample = {
+  periodKey: "24A1",
+  vatDueSales: 1250.4,
+  vatDueAcquisitions: 0,
+  totalVatDue: 1250.4,
+  vatReclaimedCurrPeriod: 420.15,
+  netVatDue: 830.25,
+  totalValueSalesExVAT: 6252,
+  totalValuePurchasesExVAT: 2101,
+  totalValueGoodsSuppliedExVAT: 0,
+  totalAcquisitionsExVAT: 0,
+  finalised: true,
+} as const;

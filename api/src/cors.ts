@@ -8,6 +8,7 @@ import {
   professionalToolsOpenApiPath,
   professionalToolsPath,
 } from "./professional-tools-contract.js";
+import { apiPlansPath } from "./routes/api-plans.js";
 
 const publicCivicCors = cors({
   origin: "*",
@@ -59,6 +60,7 @@ const publicAgentPaths = new Set([
   "/v1/uk/tax-expert/tax-position-passport/schema",
   "/v1/uk/tax-expert/tax-position-passport/examples/mtd-income-tax",
   professionalToolsPath,
+  apiPlansPath,
 ]);
 
 const publicOpenApiPaths = new Set([

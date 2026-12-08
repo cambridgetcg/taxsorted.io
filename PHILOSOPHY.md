@@ -108,11 +108,14 @@ product. Every service is this philosophy, executed:
 
 And one discipline across all of it: **we never weaponise the gap.** No
 fear, no penalty-as-marketing, no complexity theatre to sell the cure. The
-money boundary is the philosophy: TaxSorted is a free commons, with no paid
-tier, donation ramp, contingent refund fee or provider commission steering
-what a person sees. Any future funding needs a fresh written boundary review
-before it touches the product — because selling someone their own foundation
-back is the exact capture this document exists to end.
+money boundary is the philosophy: for people, TaxSorted is a free commons,
+with no consumer paid tier, donation ramp, contingent refund fee or provider
+commission steering what a person sees. Separately bounded commercial B2B and
+machine/agent API funding — governed by the written
+[December 2026 money-boundary addendum](docs/MONEY-BOUNDARY-ADDENDUM-2026-12-08.md)
+(planned; not yet live) — may sustain the infrastructure without ever gating
+public law or a person's understandable record, because selling someone their
+own foundation back is the exact capture this document exists to end.
 
 ## The principles, grounded
 

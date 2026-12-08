@@ -22,7 +22,7 @@ not a claim that every original defect is still present.
 | Packages | Current disposition | Remaining work |
 |---|---|---|
 | PG-01 | Implemented; later SDK download repair and shared route checks are recorded in [infrastructure](../infrastructure/README.md#first-implementation-batch) | Keep the release gate green for each candidate; no public rebuild release is recorded |
-| PG-02 | Updated 10 October: the [10 October review](../research/uk/tax-expert/source-review-2026-10-10.md) narrowed the engine's wording to what each source supports, added missing limits and renewed admission through 12 November 2026, with Yu as accountable owner | Re-review from primary sources before the 13 November stop; the open interpretive questions in that record still need a qualified tax adviser and keep their existing stops or null outcomes |
+| PG-02 | Updated 8 December: the [8 December review](../research/uk/tax-expert/source-review-2026-12-08.md) re-verified all ten admitted sources, reconciled four October–November HMRC updates, kept every stop and renewed admission through 12 January 2027, with Yu as accountable owner; automated 14-day pre-expiry freshness check added | Re-review from primary sources before the 13 January 2027 stop (CI alert starts 29 December 2026); the open interpretive questions remain open for a qualified tax adviser and keep their existing stops or null outcomes |
 | PG-03 | Books recovery implemented; complete encrypted saved-workspace recovery now passes all four native targets | [Consumer desktop acceptance](DESKTOP-TESTING.md) remains NOT RUN; live profiles are not encrypted by the app |
 | PG-06 | Browser mutation Origin guard implemented and regression-tested | Deployed abuse/rate controls still require separate operating evidence |
 | PG-04, PG-05, PG-07–11 | Broader accounting, VAT review, grant lifecycle, durable filing, annual scope and real provider data remain incomplete | Follow the package-specific dependencies below; preparation and offline use do not require all these capabilities |
@@ -118,9 +118,19 @@ re-read all ten admitted sources. With Yu as accountable owner, it first narrowe
 engine's wording to what each source supports and added the missing limits, without
 adding any mapped obligation, deadline calculation, decision path or coverage, or removing
 any stop; the new limit notes name what is not covered. It then renewed
-admission through **2026-11-12**. Tests check that 12 November is still valid and that
-13 November returns `source_review_required`. The interpretive questions listed in the
-record remain open for a qualified tax adviser; the review is not tax advice.
+admission through **2026-11-12**. Tests checked that 12 November was valid and that
+13 November returned `source_review_required`.
+
+**8 December 2026 renewal.** The [8 December source review](../research/uk/tax-expert/source-review-2026-12-08.md)
+re-verified all ten admitted primary sources via `legislation.gov.uk` and the GOV.UK Content API
+after the 12 November admission window elapsed. It verified `uksi-2026-336` byte-identical,
+recorded four October–November HMRC guidance updates (the redirected first-time guide URL,
+updated calendar-period lock-in rules, automatic SA104 partner averaging relief with its current
+`returnIndicators` schema limit, and the 2027/28 first-year entrant quarterly-penalty waiver),
+kept every existing stop and renewed admission through **2027-01-12** (with `source_review_required`
+resuming on **2027-01-13**). An automated 14-day pre-expiry check (`scripts/check-source-freshness.mjs`
+and `.github/workflows/source-freshness.yml`) now alerts before expiry. The interpretive questions
+listed in the record remain open for a qualified tax adviser; the review is not tax advice.
 
 **Implementation path.** Review every admitted primary source against its supported
 claims, applicable periods and stated limits. Record retrieval/review evidence and

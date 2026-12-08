@@ -7,13 +7,20 @@ import {
 } from "../professional-tools-contract.js";
 import {
   mtdIncomeTaxAssessmentRequestExample,
+  personalTaxThresholdRequestExample,
   sdltCalculationRequestExample,
+  vatValidationRequestExample,
 } from "../professional-tools-examples.js";
 import { SdltCalculationRequestSchema } from "./sdlt.js";
 import { MtdIncomeTaxAssessmentRequestSchema } from "./tax-expert.js";
+import { PersonalTaxThresholdRequestSchema } from "./personal-tax.js";
+import { VatValidationRequestSchema } from "./vat-validation.js";
+import { apiPlansPath } from "./api-plans.js";
 
 SdltCalculationRequestSchema.parse(sdltCalculationRequestExample);
 MtdIncomeTaxAssessmentRequestSchema.parse(mtdIncomeTaxAssessmentRequestExample);
+PersonalTaxThresholdRequestSchema.parse(personalTaxThresholdRequestExample);
+VatValidationRequestSchema.parse(vatValidationRequestExample);
 
 const ProfessionalNextAction = z.object({
   id: z.string(),
@@ -95,7 +102,7 @@ export const ProfessionalToolsManifestSchema = z
       href: z.literal("/openapi/professional-tools-uk.json"),
       mediaType: z.literal("application/vnd.oai.openapi+json;version=3.1"),
     }),
-    tasks: z.array(ProfessionalTask).length(2),
+    tasks: z.array(ProfessionalTask).length(4),
     practiceRecord: z.object({
       applicationStoresRequestsOrResults: z.literal(false),
       immutableEvidenceArchiveAvailable: z.literal(false),
@@ -145,7 +152,7 @@ function buildProfessionalToolsManifest(apiOrigin: string) {
   const origin = apiOrigin.replace(/\/+$/u, "");
   return ProfessionalToolsManifestSchema.parse({
     schema: "taxsorted.uk.professional-tools/1",
-    reviewedOn: "2026-07-15",
+    reviewedOn: "2026-12-08",
     status: "credentialed-design-partner",
     for: ["solicitors-and-conveyancers", "accountants-and-tax-advisers"],
     purpose:
@@ -309,6 +316,113 @@ function buildProfessionalToolsManifest(apiOrigin: string) {
           ],
         },
       },
+      {
+        id: "personal-tax-thresholds",
+        title: "Assess 2026/27 Adjusted Net Income, Personal Allowance taper, HICBC and Tax-Free Childcare income condition",
+        for: ["accountants-and-tax-advisers"],
+        stage: "calculated",
+        availability: professionalToolsAccess.availability,
+        operationId: "assessUkPersonalTaxThresholds",
+        method: "POST",
+        href: "/v1/uk/personal-tax/thresholds",
+        requiredScope: "personal-tax:assess",
+        boundedJob:
+          "Compute quarter-pence exact Adjusted Net Income, £100,000 Personal Allowance taper, single-period HICBC (£60,000–£80,000) and the £100,000 Tax-Free Childcare per-partner income condition.",
+        reviewStops: [
+          "Missing individual totalTaxableIncomePence stays needs-facts rather than defaulting to zero",
+          "Unknown partner ANI under HICBC or Tax-Free Childcare stays needs-facts",
+          "Part-year Child Benefit changes, non-income TFC eligibility, and Scottish income-tax rates remain outside this bounded endpoint",
+        ],
+        request: {
+          contentType: "application/json",
+          maximumBytes: 16_384,
+          directIdentifiersRequested: false,
+          doNotSend: [
+            "client name",
+            "National Insurance number",
+            "Unique Taxpayer Reference",
+            "partner name or date of birth",
+            "pension policy numbers",
+          ],
+          example: personalTaxThresholdRequestExample,
+          shell: `curl --request POST ${origin}/v1/uk/personal-tax/thresholds --header "Authorization: Bearer \${TAXSORTED_API_KEY}" --header 'Content-Type: application/json' --data @request.json`,
+        },
+        result: {
+          possibleStatuses: ["determined", "needs-facts"],
+          evidence: [
+            "deterministic request hash",
+            "exact quarter-pence ANI and gross-up figures",
+            "ruleset version and reviewedOn date",
+            "official GOV.UK and legislation URLs",
+          ],
+          doesNotDo: [
+            "compute total UK or Scottish income tax due",
+            "recommend a pension provider, ISA or financial product",
+            "determine full Tax-Free Childcare eligibility beyond the income condition",
+            "store taxpayer facts or matter records",
+          ],
+        },
+        retry: {
+          applicationOrExternalStateChange: false,
+          duplicateRequestStateEffect: "none",
+          byteStabilityGuaranteedAcrossTime: false,
+          compareWhenRepeating: [
+            "request hash",
+            "evaluatedOn",
+            "ruleset.version",
+          ],
+        },
+      },
+      {
+        id: "uk-vat-return-validation",
+        title: "Validate a UK 9-box MTD VAT return payload",
+        for: ["accountants-and-tax-advisers"],
+        stage: "calculated",
+        availability: professionalToolsAccess.availability,
+        operationId: "validateUkVatReturn",
+        method: "POST",
+        href: "/v1/uk/vat/validations",
+        requiredScope: "vat:validate",
+        boundedJob:
+          "Validate HMRC MTD VAT v1.0 9-box precision limits, non-negative bounds, periodKey shape, declaration flag, and exact integer-pence Box 3 / Box 5 reconciliation.",
+        reviewStops: [
+          "Negative credit-note adjustments are rejected explicitly until a negative-adjustment journey is supported",
+          "Floating-point or >2dp decimal boxes and non-integer whole-pound boxes fail validation explicitly",
+          "Validation checks payload arithmetic and contract limits, not underlying bookkeeping completeness",
+        ],
+        request: {
+          contentType: "application/json",
+          maximumBytes: 16_384,
+          directIdentifiersRequested: false,
+          doNotSend: [
+            "VAT Registration Number (VRN)",
+            "business name or address",
+            "HMRC OAuth tokens",
+            "underlying sales or purchase invoices",
+          ],
+          example: vatValidationRequestExample,
+          shell: `curl --request POST ${origin}/v1/uk/vat/validations --header "Authorization: Bearer \${TAXSORTED_API_KEY}" --header 'Content-Type: application/json' --data @request.json`,
+        },
+        result: {
+          possibleStatuses: ["valid", "invalid"],
+          evidence: [
+            "deterministic request hash",
+            "exact integer-pence derived Box 3 and Box 5 totals",
+            "field-level validation errors",
+          ],
+          doesNotDo: [
+            "connect to HMRC or submit a VAT return",
+            "verify underlying bookkeeping or VAT registration status",
+            "store return payloads or receipts",
+          ],
+        },
+        retry: {
+          applicationOrExternalStateChange: false,
+          duplicateRequestStateEffect: "none",
+          byteStabilityGuaranteedAcrossTime: false,
+          compareWhenRepeating: ["request hash", "evaluatedOn"],
+        },
+      },
     ],
     practiceRecord: {
       applicationStoresRequestsOrResults: false,
@@ -335,7 +449,7 @@ function buildProfessionalToolsManifest(apiOrigin: string) {
       securePublicDeliveryAvailable: false,
       authenticatedAdminAuditTrailAvailable: false,
       statement:
-        "An operator can inspect, mint an expiring replacement without disabling the old key, and explicitly revoke a key by immutable ID plus prefix confirmation. The caller can inspect only the presented key. Public delivery, self-service and an authenticated operator audit trail are not live.",
+        "An operator can inspect, mint an expiring replacement without disabling the old key, explicitly revoke a key by immutable ID plus prefix confirmation, and record lifecycle mutations in api_key_audit_events. The caller can inspect only the presented key. Public delivery, self-service and an authenticated multi-admin HTTP audit trail are not live.",
     },
     boundaries: {
       clientOrMatterRecords: false,
@@ -404,6 +518,14 @@ function buildProfessionalToolsManifest(apiOrigin: string) {
         accepts: ["application/json"],
         description:
           "Check which UK tax journeys are available, limited or only planned.",
+      },
+      {
+        id: "inspect-api-plans",
+        method: "GET",
+        href: apiPlansPath,
+        accepts: ["application/json"],
+        description:
+          "Inspect TaxSorted commercial API plans, prepaid credit rates, non-billable guarantees, commercial engine dual-licensing, and live checkout status.",
       },
     ],
   });

@@ -1,12 +1,41 @@
 import { createHash, randomBytes } from "node:crypto";
 
 export type ApiKeyMode = "test" | "live";
-export type ApiKeyScope = "sdlt:calculate" | "tax-expert:assess";
+export type ApiKeyScope =
+  | "sdlt:calculate"
+  | "tax-expert:assess"
+  | "personal-tax:assess"
+  | "vat:validate";
 
 export const allowedApiKeyScopes: readonly ApiKeyScope[] = [
   "sdlt:calculate",
   "tax-expert:assess",
+  "personal-tax:assess",
+  "vat:validate",
 ];
+
+export type ApiKeyAuditActorType = "operator" | "self_service" | "stripe_webhook";
+
+export type ApiKeyAuditEventType =
+  | "workspace_created"
+  | "key_issued"
+  | "key_rotated"
+  | "key_revoked"
+  | "workspace_suspended"
+  | "workspace_reactivated"
+  | "plan_changed"
+  | "credit_topped_up"
+  | "spend_cap_updated";
+
+export interface ApiKeyAuditActor {
+  actorType: ApiKeyAuditActorType;
+  actorRef: string;
+}
+
+const DEFAULT_OPERATOR_AUDIT: ApiKeyAuditActor = {
+  actorType: "operator",
+  actorRef: "cli-operator",
+};
 
 const MAX_KEY_LIFETIME_MS = 400 * 24 * 60 * 60 * 1_000;
 const MAX_OPERATOR_LABEL_LENGTH = 160;
@@ -570,6 +599,41 @@ export async function inspectApiKey(
   });
 }
 
+async function recordApiKeyAuditEvent(
+  transaction: LifecycleTransaction,
+  input: {
+    workspaceId: string;
+    keyId?: string | null;
+    keyPrefix?: string | null;
+    eventType: ApiKeyAuditEventType;
+    actor?: ApiKeyAuditActor;
+    metadata?: Record<string, unknown>;
+  },
+): Promise<void> {
+  const actor = input.actor ?? DEFAULT_OPERATOR_AUDIT;
+  const actorRef = normaliseOperatorLabel(actor.actorRef, "Audit actor reference");
+  await transaction`
+    insert into api_key_audit_events (
+      workspace_id,
+      key_id,
+      key_prefix,
+      event_type,
+      actor_type,
+      actor_ref,
+      metadata
+    )
+    values (
+      ${input.workspaceId},
+      ${input.keyId ?? null},
+      ${input.keyPrefix ?? null},
+      ${input.eventType},
+      ${actor.actorType},
+      ${actorRef},
+      ${JSON.stringify(input.metadata ?? {})}::jsonb
+    )
+  `;
+}
+
 export async function createWorkspaceWithFirstKey(
   database: LifecycleSql,
   input: {
@@ -577,6 +641,7 @@ export async function createWorkspaceWithFirstKey(
     mode: ApiKeyMode;
     scopes: readonly string[];
     expiresAt: string;
+    audit?: ApiKeyAuditActor;
   },
   materialFactory: KeyMaterialFactory = createApiKeyMaterial,
 ): Promise<IssuedApiKey> {
@@ -599,7 +664,7 @@ export async function createWorkspaceWithFirstKey(
       "Created workspace",
       "workspace_insert_failed",
     );
-    return await insertKey(transaction, {
+    const issued = await insertKey(transaction, {
       workspaceId: workspace.workspace_id,
       workspaceName,
       workspaceStatus: "active",
@@ -610,6 +675,19 @@ export async function createWorkspaceWithFirstKey(
       databaseNow,
       material,
     });
+    await recordApiKeyAuditEvent(transaction, {
+      workspaceId: workspace.workspace_id,
+      keyId: issued.metadata.key.id,
+      keyPrefix: issued.metadata.key.prefix,
+      eventType: "workspace_created",
+      actor: input.audit,
+      metadata: {
+        mode,
+        scopes,
+        expiresAt: issued.metadata.key.expiresAt,
+      },
+    });
+    return issued;
   });
 }
 
@@ -621,6 +699,7 @@ export async function issueApiKey(
     mode: ApiKeyMode;
     scopes: readonly string[];
     expiresAt: string;
+    audit?: ApiKeyAuditActor;
   },
   materialFactory: KeyMaterialFactory = createApiKeyMaterial,
 ): Promise<IssuedApiKey> {
@@ -650,7 +729,7 @@ export async function issueApiKey(
     const databaseNow = await currentDatabaseTime(transaction);
     const expiresAt = checkedExpiry(input.expiresAt, databaseNow);
     const material = validatedKeyMaterial(mode, materialFactory);
-    return await insertKey(transaction, {
+    const issued = await insertKey(transaction, {
       workspaceId: workspace.workspace_id,
       workspaceName: workspace.workspace_name,
       workspaceStatus: "active",
@@ -661,12 +740,30 @@ export async function issueApiKey(
       databaseNow,
       material,
     });
+    await recordApiKeyAuditEvent(transaction, {
+      workspaceId: workspace.workspace_id,
+      keyId: issued.metadata.key.id,
+      keyPrefix: issued.metadata.key.prefix,
+      eventType: "key_issued",
+      actor: input.audit,
+      metadata: {
+        mode,
+        scopes,
+        expiresAt: issued.metadata.key.expiresAt,
+      },
+    });
+    return issued;
   });
 }
 
 export async function rotateApiKey(
   database: LifecycleSql,
-  input: { keyId: string; expiresAt: string; name?: string },
+  input: {
+    keyId: string;
+    expiresAt: string;
+    name?: string;
+    audit?: ApiKeyAuditActor;
+  },
   materialFactory: KeyMaterialFactory = createApiKeyMaterial,
 ): Promise<IssuedApiKey> {
   const keyId = requireApiKeyUuid(input.keyId, "--key-id");
@@ -697,7 +794,7 @@ export async function rotateApiKey(
     const databaseNow = asDate(source.database_now, "current time");
     const expiresAt = checkedExpiry(input.expiresAt, databaseNow);
     const material = validatedKeyMaterial(sourceMetadata.key.mode, materialFactory);
-    return await insertKey(transaction, {
+    const issued = await insertKey(transaction, {
       workspaceId: sourceMetadata.workspace.id,
       workspaceName: sourceMetadata.workspace.name,
       workspaceStatus: "active",
@@ -711,6 +808,21 @@ export async function rotateApiKey(
       databaseNow,
       material,
     });
+    await recordApiKeyAuditEvent(transaction, {
+      workspaceId: sourceMetadata.workspace.id,
+      keyId: issued.metadata.key.id,
+      keyPrefix: issued.metadata.key.prefix,
+      eventType: "key_rotated",
+      actor: input.audit,
+      metadata: {
+        replacedKeyId: sourceMetadata.key.id,
+        replacedKeyPrefix: sourceMetadata.key.prefix,
+        mode: sourceMetadata.key.mode,
+        scopes: sourceMetadata.key.scopes,
+        expiresAt: issued.metadata.key.expiresAt,
+      },
+    });
+    return issued;
   });
 }
 
@@ -720,6 +832,7 @@ export async function revokeApiKey(
     keyId: string;
     confirmPrefix: string;
     allowLastKey?: boolean;
+    audit?: ApiKeyAuditActor;
   },
 ): Promise<RevokeApiKeyResult> {
   const keyId = requireApiKeyUuid(input.keyId, "--key-id");
@@ -781,11 +894,79 @@ export async function revokeApiKey(
       "Revoked API key",
       "key_revoke_failed",
     );
+    const revokedAtIso = asDate(
+      revoked.revoked_at,
+      "key revocation time",
+    ).toISOString();
+    await recordApiKeyAuditEvent(transaction, {
+      workspaceId: source.workspace_id,
+      keyId: source.key_id,
+      keyPrefix: source.key_prefix,
+      eventType: "key_revoked",
+      actor: input.audit,
+      metadata: {
+        allowLastKey: input.allowLastKey === true,
+        revokedAt: revokedAtIso,
+      },
+    });
     return {
       keyId: source.key_id,
       prefix: source.key_prefix,
-      revokedAt: asDate(revoked.revoked_at, "key revocation time").toISOString(),
+      revokedAt: revokedAtIso,
       changed: true,
+    };
+  });
+}
+
+export interface UpdateSpendCapResult {
+  workspaceId: string;
+  hardSpendCapPence: number | null;
+}
+
+/**
+ * Configure or clear a workspace's explicit monthly hard spend cap in integer
+ * pence (G3-A section 2 Wall #6 and section 6 Gate #2).
+ */
+export async function updateWorkspaceSpendCap(
+  database: LifecycleSql,
+  input: {
+    workspaceId: string;
+    hardSpendCapPence: number | null;
+    audit?: ApiKeyAuditActor;
+  },
+): Promise<UpdateSpendCapResult> {
+  const workspaceId = requireApiKeyUuid(input.workspaceId, "--workspace-id");
+  if (
+    input.hardSpendCapPence !== null &&
+    (!Number.isSafeInteger(input.hardSpendCapPence) ||
+      input.hardSpendCapPence < 0)
+  ) {
+    throw new ApiKeyLifecycleError(
+      "invalid_spend_cap",
+      "Hard spend cap must be null or a non-negative integer number of pence.",
+    );
+  }
+
+  return await database.begin(async (transaction) => {
+    const rows = await transaction<WorkspaceRow>`
+      update api_workspaces
+      set hard_spend_cap_pence = ${input.hardSpendCapPence}
+      where id = ${workspaceId}
+      returning
+        id as workspace_id,
+        name as workspace_name,
+        status as workspace_status
+    `;
+    const workspace = exactlyOne(rows, "API workspace", "workspace_not_found");
+    await recordApiKeyAuditEvent(transaction, {
+      workspaceId: workspace.workspace_id,
+      eventType: "spend_cap_updated",
+      actor: input.audit,
+      metadata: { hardSpendCapPence: input.hardSpendCapPence },
+    });
+    return {
+      workspaceId: workspace.workspace_id,
+      hardSpendCapPence: input.hardSpendCapPence,
     };
   });
 }
