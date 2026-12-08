@@ -211,5 +211,9 @@ describe("Common Reader patterns and status vocabulary (BRAND.md §4 & §12)", (
     expect(screen.getByText("Accepted by HMRC")).toBeInTheDocument();
     expect(screen.getByText("2 days overdue")).toBeInTheDocument();
     expect(container.innerHTML).not.toMatch(/(?:bg|text|border|stroke|fill)-(?:green|yellow|red|blue|amber)-/);
+    // Button with asChild renders the Link anchor directly without wrapping a <button> or leaking asChild.
+    expect(container.querySelector("button a")).toBeNull();
+    expect(container.querySelector("[aschild]")).toBeNull();
+    expect(screen.getByRole("link", { name: /file now/i })).toHaveAttribute("href", "/vat");
   });
 });
