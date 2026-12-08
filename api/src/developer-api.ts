@@ -2,9 +2,20 @@ import { z, type OpenAPIHono } from "@hono/zod-openapi";
 import { bodyLimit } from "hono/body-limit";
 import type { Context, Next } from "hono";
 import { requireApiKey } from "./api-key.js";
+import { meterWorkspaceComputeCall, type BillingSql } from "./api-billing.js";
+import { config } from "./config.js";
+import { sql } from "./db.js";
 import { assertNoDuplicateJsonKeys, StrictJsonError } from "./strict-json.js";
 import { ifNoneMatchMatches, representationEtag } from "./open-data.js";
 import { sdltRoutes } from "./routes/sdlt.js";
+import { personalTaxRoutes } from "./routes/personal-tax.js";
+import { vatValidationRoutes } from "./routes/vat-validation.js";
+import {
+  apiPlansPath,
+  createApiPlansRoutes,
+  createStripeWebhookRoutes,
+  stripeWebhookPath,
+} from "./routes/api-plans.js";
 import { createApiWorkspaceRoutes } from "./routes/api-workspace.js";
 import { createProfessionalToolsRoutes } from "./routes/professional-tools.js";
 import {
@@ -176,6 +187,16 @@ const openApiTags = [
       "Bounded, deterministic residential Stamp Duty Land Tax calculations.",
   },
   {
+    name: "UK personal tax",
+    description:
+      "Bounded, quarter-pence deterministic UK Adjusted Net Income, Personal Allowance taper, HICBC and Tax-Free Childcare income checks.",
+  },
+  {
+    name: "UK VAT",
+    description:
+      "Pure integer-pence UK 9-box MTD VAT return payload validation without HMRC submission.",
+  },
+  {
     name: "Explanation contracts",
     description:
       "Shared, read-only contracts for tracing conclusions to support, responsibility, effects, challenge routes and explicit gaps.",
@@ -209,6 +230,7 @@ const publicAgentPaths = new Set([
   "/v1/uk/tax-expert/tax-position-passport/schema",
   "/v1/uk/tax-expert/tax-position-passport/examples/mtd-income-tax",
   professionalToolsPath,
+  apiPlansPath,
 ]);
 
 function hasPathPrefix(path: string, prefix: string): boolean {
@@ -312,13 +334,16 @@ const openApiSliceDefinitions: readonly OpenApiSliceDefinition[] = [
     path: professionalToolsOpenApiPath,
     title: "TaxSorted UK Professional Tools API",
     description:
-      "Task-sized contract for the professional doorway, caller credential inspection, residential SDLT calculation and MTD Income Tax readiness assessment.",
+      "Task-sized contract for the professional doorway, commercial API plans, caller credential inspection, residential SDLT calculation, MTD Income Tax readiness, 2026/27 personal-tax thresholds and UK 9-box VAT validation.",
     allowSecuredOperations: true,
     matchesPath: (path) =>
       path === professionalToolsPath ||
+      path === apiPlansPath ||
       path === apiWorkspacePath ||
       hasPathPrefix(path, "/v1/uk/sdlt") ||
-      hasPathPrefix(path, "/v1/uk/tax-expert"),
+      hasPathPrefix(path, "/v1/uk/tax-expert") ||
+      hasPathPrefix(path, "/v1/uk/personal-tax") ||
+      hasPathPrefix(path, "/v1/uk/vat"),
   },
   {
     id: "tax-expert-uk",
@@ -7167,7 +7192,11 @@ function isJsonObject(value: unknown): value is JsonObject {
 }
 
 function openApiTagForPath(path: string): string {
-  if (path === professionalToolsPath || path === apiWorkspacePath) {
+  if (
+    path === professionalToolsPath ||
+    path === apiWorkspacePath ||
+    path === apiPlansPath
+  ) {
     return "UK professional tools";
   }
   if (publicAgentPaths.has(path)) return "Agent discovery";
@@ -7194,6 +7223,8 @@ function openApiTagForPath(path: string): string {
   }
   if (hasPathPrefix(path, "/v1/uk/sdlt")) return "SDLT";
   if (hasPathPrefix(path, "/v1/uk/tax-expert")) return "UK tax expert";
+  if (hasPathPrefix(path, "/v1/uk/personal-tax")) return "UK personal tax";
+  if (hasPathPrefix(path, "/v1/uk/vat")) return "UK VAT";
   throw new Error(`No OpenAPI slice tag is defined for ${path}.`);
 }
 
@@ -7624,108 +7655,115 @@ export function registerDeveloperApi(app: OpenAPIHono, apiOrigin: string) {
     professionalToolsPath,
     createProfessionalToolsRoutes(apiOrigin),
   );
-
-  app.use("/v1/uk/sdlt/*", async (c, next) => {
-    // SDLT requests and results contain transaction values. Apply the private
-    // cache policy before size, media, JSON, auth and schema checks so every
-    // early response inherits it too.
-    c.header("Cache-Control", "no-store");
-    c.header(
-      "Link",
-      `<${professionalToolsOpenApiPath}>; rel="service-desc"; type="application/vnd.oai.openapi+json;version=3.1"`,
-    );
-    await next();
-  });
-  app.use(
-    "/v1/uk/sdlt/*",
-    bodyLimit({
-      maxSize: MAX_CALCULATION_BODY_BYTES,
-      onError: (c) =>
-        c.json(
-          {
-            error: "request_too_large",
-            message: "Keep calculation requests at or below 16 KiB.",
-            requestId: requestIdFor(c),
-          },
-          413,
-        ),
+  app.route(
+    apiPlansPath,
+    createApiPlansRoutes({ checkoutIntake: config.apiBilling.checkoutIntake }),
+  );
+  app.route(
+    stripeWebhookPath,
+    createStripeWebhookRoutes({
+      checkoutIntake: config.apiBilling.checkoutIntake,
+      environment: config.apiBilling.environment,
+      webhookSecret: config.apiBilling.stripeWebhookSecret,
+      database: sql as unknown as BillingSql,
     }),
   );
-  app.use("/v1/uk/sdlt/*", async (c, next) => {
-    if (c.req.method === "POST") {
-      const mediaType = c.req
-        .header("Content-Type")
-        ?.split(";", 1)[0]
-        ?.trim()
-        .toLowerCase();
-      if (mediaType !== "application/json") {
-        return c.json(
-          {
-            error: "unsupported_media_type",
-            message: "Send calculation facts as application/json.",
-            requestId: requestIdFor(c),
-          },
-          415,
-        );
+
+  const billingDatabase = sql as unknown as BillingSql;
+  const billingEnforcement = config.apiBilling.enforcement;
+
+  function applyStatelessComputeGuards(
+    pathPattern: string,
+    scope: "sdlt:calculate" | "tax-expert:assess" | "personal-tax:assess" | "vat:validate",
+    sizeMessage: string,
+    mediaMessage: string,
+  ) {
+    app.use(pathPattern, async (c, next) => {
+      c.header("Cache-Control", "no-store");
+      c.header(
+        "Link",
+        `<${professionalToolsOpenApiPath}>; rel="service-desc"; type="application/vnd.oai.openapi+json;version=3.1"`,
+      );
+      await next();
+    });
+    app.use(
+      pathPattern,
+      bodyLimit({
+        maxSize: MAX_CALCULATION_BODY_BYTES,
+        onError: (c) =>
+          c.json(
+            {
+              error: "request_too_large",
+              message: sizeMessage,
+              requestId: requestIdFor(c),
+            },
+            413,
+          ),
+      }),
+    );
+    app.use(pathPattern, async (c, next) => {
+      if (c.req.method === "POST") {
+        const mediaType = c.req
+          .header("Content-Type")
+          ?.split(";", 1)[0]
+          ?.trim()
+          .toLowerCase();
+        if (mediaType !== "application/json") {
+          return c.json(
+            {
+              error: "unsupported_media_type",
+              message: mediaMessage,
+              requestId: requestIdFor(c),
+            },
+            415,
+          );
+        }
       }
-    }
-    await next();
-  });
-  app.use("/v1/uk/sdlt/*", rejectAmbiguousJson);
-  app.use("/v1/uk/sdlt/*", requireApiKey("sdlt:calculate"));
+      await next();
+    });
+    app.use(pathPattern, rejectAmbiguousJson);
+    app.use(pathPattern, requireApiKey(scope));
+    app.use(
+      pathPattern,
+      meterWorkspaceComputeCall({
+        scope,
+        mode: billingEnforcement,
+        database: billingDatabase,
+      }),
+    );
+  }
+
+  applyStatelessComputeGuards(
+    "/v1/uk/sdlt/*",
+    "sdlt:calculate",
+    "Keep calculation requests at or below 16 KiB.",
+    "Send calculation facts as application/json.",
+  );
   app.route("/v1/uk/sdlt", sdltRoutes);
 
-  const expertAssessmentPath =
-    "/v1/uk/tax-expert/mtd-income-tax/assessments";
-  app.use(expertAssessmentPath, async (c, next) => {
-    // Financial request facts and every success/error derived from them are
-    // private to this call. Set the policy before size, media, JSON and auth
-    // checks so an early response cannot become cacheable by omission.
-    c.header("Cache-Control", "no-store");
-    c.header(
-      "Link",
-      `<${professionalToolsOpenApiPath}>; rel="service-desc"; type="application/vnd.oai.openapi+json;version=3.1"`,
-    );
-    await next();
-  });
-  app.use(
-    expertAssessmentPath,
-    bodyLimit({
-      maxSize: MAX_CALCULATION_BODY_BYTES,
-      onError: (c) =>
-        c.json(
-          {
-            error: "request_too_large",
-            message: "Keep assessment requests at or below 16 KiB.",
-            requestId: requestIdFor(c),
-          },
-          413,
-        ),
-    }),
+  applyStatelessComputeGuards(
+    "/v1/uk/tax-expert/mtd-income-tax/assessments",
+    "tax-expert:assess",
+    "Keep assessment requests at or below 16 KiB.",
+    "Send assessment facts as application/json.",
   );
-  app.use(expertAssessmentPath, async (c, next) => {
-    if (c.req.method === "POST") {
-      const mediaType = c.req
-        .header("Content-Type")
-        ?.split(";", 1)[0]
-        ?.trim()
-        .toLowerCase();
-      if (mediaType !== "application/json") {
-        return c.json(
-          {
-            error: "unsupported_media_type",
-            message: "Send assessment facts as application/json.",
-            requestId: requestIdFor(c),
-          },
-          415,
-        );
-      }
-    }
-    await next();
-  });
-  app.use(expertAssessmentPath, rejectAmbiguousJson);
-  app.use(expertAssessmentPath, requireApiKey("tax-expert:assess"));
   app.route("/v1/uk/tax-expert", ukTaxExpertRoutes);
+
+  applyStatelessComputeGuards(
+    "/v1/uk/personal-tax/*",
+    "personal-tax:assess",
+    "Keep personal-tax threshold requests at or below 16 KiB.",
+    "Send personal-tax threshold facts as application/json.",
+  );
+  app.route("/v1/uk/personal-tax", personalTaxRoutes);
+
+  applyStatelessComputeGuards(
+    "/v1/uk/vat/*",
+    "vat:validate",
+    "Keep VAT validation requests at or below 16 KiB.",
+    "Send VAT return fields as application/json.",
+  );
+  app.route("/v1/uk/vat", vatValidationRoutes);
 
   const documentConfig = openApiDocumentConfig(apiOrigin);
   const sourceDocument = app.getOpenAPI31Document(

@@ -38,6 +38,7 @@ manual acceptance cases and a result template whose default status is NOT RUN.
 | 6 | [Public-data charter](PUBLIC-DATA-CHARTER.md) | Evidence, reuse, privacy and publication conditions for public datasets |
 | 7 | [Understanding method](UNDERSTANDING-METHOD.md) | The explanation layer over existing facts, sources, rules and gaps |
 | 8 | [Money-boundary addendum (2026-12-08)](MONEY-BOUNDARY-ADDENDUM-2026-12-08.md) | Recorded G3 regulatory, privacy and incentive review for planned paid B2B/agent API funding while keeping consumer TaxSorted free |
+| 9 | [Commercial licensing, API terms & GTM drafts](commercial/COMMERCIAL-ENGINE-LICENSE-TERMS.md) | Draft `@taxsorted/engine` non-AGPL dual-license terms, [B2B API Terms & UK GDPR DPA draft](commercial/API-TERMS-AND-DPA-DRAFT.md), and [UK B2B outreach teardowns](commercial/GTM-OUTREACH-TEARDOWNS.md) |
 
 ## Follow a workflow
 

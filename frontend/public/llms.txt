@@ -18,7 +18,7 @@
 - [Tax Position Passport JSON Schema](https://api.taxsorted.io/v1/uk/tax-expert/tax-position-passport/schema) and [synthetic MTD example](https://api.taxsorted.io/v1/uk/tax-expert/tax-position-passport/examples/mtd-income-tax)
 - [WhyGraph explanation framework](https://api.taxsorted.io/v1/why-graph) and [adopter index](https://api.taxsorted.io/v1/why-graph/adopters)
 - [UK tax identity framework](https://api.taxsorted.io/v1/tax-identity/uk) (human guide: https://taxsorted.io/uk/tax-identity/)
-- [UK professional tools contract](https://api.taxsorted.io/v1/uk/professional-tools)
+- [UK professional tools contract](https://api.taxsorted.io/v1/uk/professional-tools) and [commercial API plans & dual-licensing](https://api.taxsorted.io/v1/api-plans)
 - [UK public-decision pathways](https://api.taxsorted.io/v1/politics/uk/public-decision-pathways) and [UK public-office pathways](https://api.taxsorted.io/v1/politics/uk/public-office-pathways) (close under politics bulk emergency stop)
 - [UK public-power case commons](https://api.taxsorted.io/v1/case-commons/uk) and [dispute agent guide](https://api.taxsorted.io/v1/case-commons/uk/agent)
 - [Public release ledger](https://api.taxsorted.io/v1/open-data/releases)
@@ -27,6 +27,8 @@
 
 - `POST https://api.taxsorted.io/v1/uk/sdlt/calculations` (scope: `sdlt:calculate`, OpenAPI: https://api.taxsorted.io/openapi/professional-tools-uk.json): Residential SDLT for one dwelling in England or Northern Ireland. Money in integer pence; complex, unknown or future-dated cases return `needs_review`.
 - `POST https://api.taxsorted.io/v1/uk/tax-expert/mtd-income-tax/assessments` (scope: `tax-expert:assess`, OpenAPI: https://api.taxsorted.io/openapi/tax-expert-uk.json): MTD for Income Tax readiness classification with `WhyGraph` and dated sources. Overdue source ledgers stop cleanly with `source_review_required`.
+- `POST https://api.taxsorted.io/v1/uk/personal-tax/thresholds` (scope: `personal-tax:assess`, OpenAPI: https://api.taxsorted.io/openapi/professional-tools-uk.json): 2026/27 quarter-pence Adjusted Net Income, £100k Personal Allowance taper, HICBC (£60k–£80k) and Tax-Free Childcare income condition.
+- `POST https://api.taxsorted.io/v1/uk/vat/validations` (scope: `vat:validate`, OpenAPI: https://api.taxsorted.io/openapi/professional-tools-uk.json): Pure PG-05 integer-pence validation of a UK 9-box MTD VAT return payload (does not submit to HMRC).
 - `GET https://api.taxsorted.io/v1/api-workspace` (no task scope): Inspect only the presented key's mode, scopes and expiry. Rejects query strings and request bodies with 400.
 
 Access boundary: operator-issued keys for existing design partners; no public self-service key provisioning, no browser Bearer CORS, no storage of request facts or results, and `usedForTraining: false`.

@@ -126,6 +126,20 @@ describe("API workspace inspection", () => {
           href: "/v1/uk/tax-expert/mtd-income-tax/assessments",
           requiredScope: "tax-expert:assess",
         },
+        {
+          id: "personal-tax-thresholds",
+          authorized: false,
+          method: "POST",
+          href: "/v1/uk/personal-tax/thresholds",
+          requiredScope: "personal-tax:assess",
+        },
+        {
+          id: "uk-vat-return-validation",
+          authorized: false,
+          method: "POST",
+          href: "/v1/uk/vat/validations",
+          requiredScope: "vat:validate",
+        },
       ],
       boundaries: {
         intendedClient: "server-to-server",
@@ -183,7 +197,7 @@ describe("API workspace inspection", () => {
     const body = await response.json();
     expect(body.presentedKey.scopes).toEqual(["other:read"]);
     expect(body.capabilities.map((capability: { authorized: boolean }) => capability.authorized))
-      .toEqual([false, false]);
+      .toEqual([false, false, false, false]);
   });
 
   it("represents a legacy non-expiring key without inventing an expiry", async () => {

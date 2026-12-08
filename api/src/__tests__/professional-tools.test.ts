@@ -9,7 +9,9 @@ import { registerDeveloperApi } from "../developer-api.js";
 import { apiErrorHandler } from "../error-handler.js";
 import {
   mtdIncomeTaxAssessmentRequestExample,
+  personalTaxThresholdRequestExample,
   sdltCalculationRequestExample,
+  vatValidationRequestExample,
 } from "../professional-tools-examples.js";
 import { requestId } from "../request-id.js";
 
@@ -123,6 +125,22 @@ describe("UK professional tools API", () => {
           example: mtdIncomeTaxAssessmentRequestExample,
         }),
       }),
+      expect.objectContaining({
+        id: "personal-tax-thresholds",
+        operationId: "assessUkPersonalTaxThresholds",
+        requiredScope: "personal-tax:assess",
+        request: expect.objectContaining({
+          example: personalTaxThresholdRequestExample,
+        }),
+      }),
+      expect.objectContaining({
+        id: "uk-vat-return-validation",
+        operationId: "validateUkVatReturn",
+        requiredScope: "vat:validate",
+        request: expect.objectContaining({
+          example: vatValidationRequestExample,
+        }),
+      }),
     ]);
     expect(body.practiceRecord.callerMustRetain).toEqual(
       expect.arrayContaining([
@@ -145,13 +163,16 @@ describe("UK professional tools API", () => {
     expect(document.openapi).toBe("3.1.0");
     expect(document["x-taxsorted-slice"].id).toBe("professional-tools-uk");
     expect(Object.keys(document.paths).sort()).toEqual([
+      "/v1/api-plans",
       "/v1/api-workspace",
+      "/v1/uk/personal-tax/thresholds",
       "/v1/uk/professional-tools",
       "/v1/uk/sdlt/calculations",
       "/v1/uk/tax-expert",
       "/v1/uk/tax-expert/mtd-income-tax/assessments",
       "/v1/uk/tax-expert/tax-position-passport/examples/mtd-income-tax",
       "/v1/uk/tax-expert/tax-position-passport/schema",
+      "/v1/uk/vat/validations",
     ]);
     expect(document.paths["/v1/uk/professional-tools"].get.security).toEqual(
       [],

@@ -184,6 +184,39 @@ const professionalOpportunitiesStoppedIds = [
 ];
 const apiOrigin = env.API_ORIGIN || "https://api.taxsorted.io";
 
+// Commercial API billing stays strictly closed and non-enforcing by default
+// (G3-A addendum). Unknown or misspelled flag values fail closed.
+const apiBillingEnforcementRaw = env.API_BILLING_ENFORCEMENT || "";
+const apiBillingEnforcement: "off" | "shadow" | "enforce" =
+  apiBillingEnforcementRaw === "shadow" || apiBillingEnforcementRaw === "enforce"
+    ? apiBillingEnforcementRaw
+    : "off";
+
+const apiBillingCheckoutIntakeRaw = env.API_BILLING_CHECKOUT_INTAKE || "";
+const apiBillingCheckoutIntakeRequested: "closed" | "test" | "live" =
+  apiBillingCheckoutIntakeRaw === "test" || apiBillingCheckoutIntakeRaw === "live"
+    ? apiBillingCheckoutIntakeRaw
+    : "closed";
+
+const apiStripeSecretKey = env.API_STRIPE_SECRET_KEY || "";
+const apiStripeWebhookSecret = env.API_STRIPE_WEBHOOK_SECRET || "";
+const apiStripeKeyEnvironment: "test" | "live" | null =
+  /^(?:sk|rk)_live_/u.test(apiStripeSecretKey)
+    ? "live"
+    : /^(?:sk|rk)_test_/u.test(apiStripeSecretKey)
+      ? "test"
+      : null;
+const apiBillingEnvironment: "test" | "live" =
+  apiStripeKeyEnvironment ?? "test";
+const apiBillingCheckoutConfigured =
+  apiBillingCheckoutIntakeRequested === "live"
+    ? apiStripeKeyEnvironment === "live" && Boolean(apiStripeWebhookSecret)
+    : apiBillingCheckoutIntakeRequested === "test"
+      ? apiStripeKeyEnvironment === "test" && Boolean(apiStripeWebhookSecret)
+      : false;
+const apiBillingCheckoutIntake: "closed" | "test" | "live" =
+  apiBillingCheckoutConfigured ? apiBillingCheckoutIntakeRequested : "closed";
+
 export const config = {
   port: Number(env.PORT || 8787),
   databaseUrl,
@@ -192,6 +225,17 @@ export const config = {
   appOrigin: env.APP_ORIGIN || "https://taxsorted.io",
   apiOrigin,
   isProd: env.NODE_ENV === "production",
+  apiBilling: {
+    enforcement: apiBillingEnforcement,
+    checkoutIntakeRequested: apiBillingCheckoutIntakeRequested,
+    checkoutIntake: apiBillingCheckoutIntake,
+    environment: apiBillingEnvironment,
+    stripeKeyEnvironment: apiStripeKeyEnvironment,
+    stripeSecretKey: apiStripeSecretKey,
+    stripeWebhookSecret: apiStripeWebhookSecret,
+    webhookConfigured:
+      apiBillingCheckoutIntake !== "closed" && Boolean(apiStripeWebhookSecret),
+  },
   hmrc: {
     env: (env.HMRC_ENV === "production" ? "production" : "sandbox") as
       | "sandbox"
@@ -359,6 +403,14 @@ export function assertBootConfig() {
         "ACCOUNTING_TOKEN_KEYS and ACCOUNTING_TOKEN_ACTIVE_KEY_VERSION",
       );
     }
+  }
+  if (
+    config.apiBilling.checkoutIntakeRequested !== "closed" &&
+    !config.apiBilling.webhookConfigured
+  ) {
+    missing.push(
+      `API_STRIPE_SECRET_KEY (${config.apiBilling.checkoutIntakeRequested} mode) and API_STRIPE_WEBHOOK_SECRET`,
+    );
   }
   if (missing.length) {
     throw new Error(`Missing required environment: ${missing.join(", ")}`);
