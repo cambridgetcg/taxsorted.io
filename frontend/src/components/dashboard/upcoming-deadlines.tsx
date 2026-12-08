@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { Calendar, ArrowRight, Circle } from "lucide-react";
-import { cn, formatCurrency } from "@/lib/utils";
+import { Calendar, ArrowRight } from "lucide-react";
+import { formatCurrency } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { StatusStamp, type StatusStampKind } from "@/components/ui/status-stamp";
 import type { Deadline, DeadlineGroup } from "@/types/dashboard";
 
 interface UpcomingDeadlinesProps {
@@ -13,13 +14,10 @@ interface UpcomingDeadlinesProps {
   isLoading?: boolean;
 }
 
-const URGENCY_INDICATORS: Record<
-  "critical" | "warning" | "normal",
-  { iconColor: string; className: string }
-> = {
-  critical: { iconColor: "text-red-500 fill-red-500", className: "text-red-600 font-semibold" },
-  warning: { iconColor: "text-yellow-500 fill-yellow-500", className: "text-yellow-600" },
-  normal: { iconColor: "text-gray-300", className: "text-gray-400" },
+const URGENCY_STAMP: Record<"critical" | "warning" | "normal", StatusStampKind> = {
+  critical: "attention",
+  warning: "not-final",
+  normal: "neutral",
 };
 
 export function UpcomingDeadlines({
@@ -36,10 +34,10 @@ export function UpcomingDeadlines({
   );
 
   return (
-    <Card>
+    <Card className="border-line bg-surface">
       <CardHeader className="pb-2">
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <Calendar className="h-5 w-5 text-blue-500" />
+        <CardTitle className="flex items-center gap-2 text-lg text-ink">
+          <Calendar aria-hidden="true" className="h-5 w-5 text-ink-soft" />
           Upcoming deadlines
         </CardTitle>
       </CardHeader>
@@ -61,7 +59,7 @@ export function UpcomingDeadlines({
 function DeadlineMonth({ group }: { group: DeadlineGroup }) {
   return (
     <div>
-      <h3 className="mb-3 text-sm font-semibold text-gray-500">
+      <h3 className="mb-3 font-mono text-xs font-semibold uppercase tracking-[0.12em] text-ink-soft">
         {group.monthYear}
       </h3>
       <div className="space-y-3">
@@ -74,43 +72,42 @@ function DeadlineMonth({ group }: { group: DeadlineGroup }) {
 }
 
 function DeadlineRow({ deadline }: { deadline: Deadline }) {
-  const urgency = URGENCY_INDICATORS[deadline.urgencyIndicator];
+  const stampKind = URGENCY_STAMP[deadline.urgencyIndicator];
   const daysText =
     deadline.daysRemaining <= 0
-      ? "Today"
+      ? "Due today"
       : deadline.daysRemaining === 1
-        ? "1 day"
-        : `${deadline.daysRemaining} days`;
+        ? "1 day left"
+        : `${deadline.daysRemaining} days left`;
 
   return (
-    <div className="flex items-center gap-4 rounded-lg border border-gray-100 p-3 hover:bg-gray-50">
+    <div className="flex flex-wrap items-center gap-4 rounded-xl border border-line bg-paper/50 p-3.5 transition-colors hover:border-line-strong">
       {/* Date Box */}
-      <div className="flex h-12 w-12 flex-shrink-0 flex-col items-center justify-center rounded-lg bg-gray-100 text-center">
-        <span className="text-lg font-semibold text-gray-900">
+      <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl border border-line bg-surface text-center">
+        <span className="font-mono text-lg font-semibold tabular-nums text-ink">
           {deadline.dayOfMonth}
         </span>
-        <span className="text-xs text-gray-500">{deadline.monthAbbrev}</span>
+        <span className="font-mono text-[0.6875rem] uppercase text-ink-soft">{deadline.monthAbbrev}</span>
       </div>
 
       {/* Filing Info */}
-      <div className="flex-1 min-w-0">
-        <div className="font-medium text-gray-900 truncate">
+      <div className="min-w-0 flex-1">
+        <div className="truncate font-medium text-ink">
           {deadline.displayName}
         </div>
-        <div className="text-sm text-gray-500 truncate">
+        <div className="truncate text-sm text-ink-soft">
           {deadline.description}
         </div>
       </div>
 
-      {/* Days Remaining */}
-      <div className={cn("hidden sm:flex items-center gap-1.5 text-sm whitespace-nowrap", urgency.className)}>
-        <Circle className={cn("h-2.5 w-2.5", urgency.iconColor)} />
-        <span>{daysText}</span>
+      {/* Days Remaining — words plus edge shape, never bare colour dot */}
+      <div className="hidden sm:block">
+        <StatusStamp kind={stampKind} label={daysText} />
       </div>
 
-      {/* Amount (if any) */}
+      {/* Amount — always ink, tabular-nums */}
       {deadline.amount && (
-        <div className="hidden md:block text-sm text-gray-600 whitespace-nowrap">
+        <div className="hidden whitespace-nowrap font-mono text-sm font-semibold tabular-nums text-ink md:block">
           {formatCurrency(deadline.amount)}
         </div>
       )}
@@ -120,7 +117,7 @@ function DeadlineRow({ deadline }: { deadline: Deadline }) {
         <Button variant="outline" size="sm" asChild>
           <Link href={deadline.actionHref}>
             {deadline.actionLabel}
-            <ArrowRight className="ml-1 h-3 w-3" />
+            <ArrowRight aria-hidden="true" className="ml-1 h-3 w-3" />
           </Link>
         </Button>
       )}
@@ -130,11 +127,11 @@ function DeadlineRow({ deadline }: { deadline: Deadline }) {
 
 function UpcomingDeadlinesEmpty() {
   return (
-    <div className="py-8 text-center">
-      <Calendar className="mx-auto h-12 w-12 text-gray-300" />
-      <h3 className="mt-4 font-medium text-gray-900">No upcoming deadlines</h3>
-      <p className="mt-1 text-sm text-gray-500">
-        All your filings are up to date.
+    <div className="rounded-xl border border-line bg-paper px-4 py-7 text-center">
+      <Calendar aria-hidden="true" className="mx-auto h-10 w-10 text-ink-faint" strokeWidth={1.5} />
+      <h3 className="mt-3 font-medium text-ink">No upcoming deadlines</h3>
+      <p className="mt-1 text-sm text-ink-soft">
+        No further deadlines are listed right now.
       </p>
     </div>
   );
@@ -142,7 +139,7 @@ function UpcomingDeadlinesEmpty() {
 
 function UpcomingDeadlinesSkeleton() {
   return (
-    <Card>
+    <Card className="border-line bg-surface">
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <div className="flex items-center gap-2">
           <Skeleton className="h-5 w-5 rounded" />
@@ -159,14 +156,14 @@ function UpcomingDeadlinesSkeleton() {
                 {[1, 2].map((row) => (
                   <div
                     key={row}
-                    className="flex items-center gap-4 rounded-lg border border-gray-100 p-3"
+                    className="flex items-center gap-4 rounded-xl border border-line p-3.5"
                   >
-                    <Skeleton className="h-12 w-12 rounded-lg" />
+                    <Skeleton className="h-12 w-12 rounded-xl" />
                     <div className="flex-1">
                       <Skeleton className="h-4 w-32" />
                       <Skeleton className="mt-1 h-3 w-48" />
                     </div>
-                    <Skeleton className="h-4 w-16" />
+                    <Skeleton className="h-5 w-20" />
                     <Skeleton className="h-8 w-20" />
                   </div>
                 ))}

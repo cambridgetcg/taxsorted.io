@@ -15,11 +15,11 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: "bg-accent text-white hover:bg-accent-deep",
-        destructive: "bg-red-700 text-white hover:bg-red-800",
-        outline: "border border-ink-soft bg-white text-ink hover:bg-paper",
+        destructive: "bg-warm text-white hover:bg-warm/90",
+        outline: "border border-line-strong bg-surface text-ink hover:border-accent hover:bg-paper",
         secondary: "bg-accent-soft text-accent-deep hover:bg-line",
         ghost: "text-ink hover:bg-accent-soft",
-        link: "text-accent underline-offset-4 hover:underline",
+        link: "ts-link",
       },
       size: {
         default: "min-h-11 px-4 py-2",

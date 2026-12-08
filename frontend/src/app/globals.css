@@ -40,6 +40,13 @@
   :root {
     --ts-mark-reader: currentColor;
   }
+
+  .ts-highlight,
+  .ts-provenance {
+    background: none;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
 }
 
 @theme inline {
@@ -118,6 +125,91 @@ body {
 .hairline-grid {
   background-color: var(--line);
   gap: 1px;
+}
+
+/* Common Reader patterns that carry meaning (docs/design/brand/BRAND.md §4):
+   - .ts-link: heather and always underlined; hover mulberry with 2px underline;
+     :visited stays heather.
+   - .ts-link-on-ink: light link on ink panels (paper -> white), replacing low-contrast
+     heather-on-ink links.
+   - .ts-highlight / .ts-provenance: primrose highlighter behind ink text only,
+     used sparingly (at most one focal phrase or derived figure per view).
+     Never pair primrose with heather or brick, and never use on ink panels.
+   - .ts-edge-not-final / .ts-edge-recorded / .ts-attention-surface: words-plus-edge
+     status grammar where dashed means not final, solid means recorded by a named
+     party, and brick + words marks attention. */
+.ts-link {
+  color: var(--accent);
+  text-decoration-line: underline;
+  text-decoration-color: var(--line-strong);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.24em;
+  transition:
+    color 120ms ease,
+    text-decoration-color 120ms ease,
+    text-decoration-thickness 120ms ease;
+}
+
+.ts-link:visited {
+  color: var(--accent);
+}
+
+.ts-link:hover {
+  color: var(--accent-deep);
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 2px;
+}
+
+.ts-link-on-ink {
+  color: var(--paper);
+  text-decoration-line: underline;
+  text-decoration-color: rgb(247 244 238 / 0.65);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.24em;
+  transition:
+    color 120ms ease,
+    text-decoration-color 120ms ease,
+    text-decoration-thickness 120ms ease;
+}
+
+.ts-link-on-ink:visited {
+  color: var(--paper);
+}
+
+.ts-link-on-ink:hover {
+  color: #ffffff;
+  text-decoration-color: #ffffff;
+  text-decoration-thickness: 2px;
+}
+
+.ts-highlight {
+  background: linear-gradient(transparent 54%, var(--gold) 54% 92%, transparent 92%);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  color: var(--ink);
+  padding-inline: 0.08em;
+}
+
+.ts-provenance {
+  background: linear-gradient(transparent 66%, var(--gold) 66% 96%, transparent 96%);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  padding-inline: 0.1em;
+}
+
+.ts-edge-not-final {
+  border: 1.5px dashed var(--line-strong);
+}
+
+.ts-edge-recorded {
+  border: 1.5px solid var(--line-strong);
+}
+
+.ts-attention-surface {
+  border: 1.5px solid rgb(155 61 39 / 0.42);
+  background-color: rgb(155 61 39 / 0.055);
 }
 
 /* The one keyboard-focus style for the whole site: a 3px heather ring on a

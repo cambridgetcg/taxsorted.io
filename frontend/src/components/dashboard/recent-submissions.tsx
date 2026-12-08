@@ -2,12 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, Copy, Check, FileText, Clock, Send, XCircle } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
-import { cn, formatDate, formatReference } from "@/lib/utils";
+import { Copy, FileText } from "lucide-react";
+import { formatDate, formatReference } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { StatusStamp, type StatusStampKind } from "@/components/ui/status-stamp";
 import type { Submission, SubmissionStatus } from "@/types/dashboard";
 
 interface RecentSubmissionsProps {
@@ -18,30 +17,25 @@ interface RecentSubmissionsProps {
 const STATUS_CONFIG: Record<
   SubmissionStatus,
   {
-    icon: LucideIcon;
+    stampKind: StatusStampKind;
     label: string;
-    variant: "success" | "info" | "error" | "default";
   }
 > = {
   accepted: {
-    icon: Check,
-    label: "Accepted",
-    variant: "success",
+    stampKind: "recorded",
+    label: "Accepted by HMRC",
   },
   processing: {
-    icon: Clock,
-    label: "Processing",
-    variant: "info",
+    stampKind: "not-final",
+    label: "PROCESSING",
   },
   submitted: {
-    icon: Send,
-    label: "Submitted",
-    variant: "info",
+    stampKind: "not-final",
+    label: "SUBMITTED",
   },
   rejected: {
-    icon: XCircle,
-    label: "Rejected",
-    variant: "error",
+    stampKind: "attention",
+    label: "REJECTED",
   },
 };
 
@@ -54,16 +48,16 @@ export function RecentSubmissions({
   }
 
   return (
-    <Card>
+    <Card className="border-line bg-surface">
       <CardHeader className="flex flex-row items-center justify-between pb-2">
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <CheckCircle2 className="h-5 w-5 text-green-500" />
+        <CardTitle className="flex items-center gap-2 text-lg text-ink">
+          <FileText aria-hidden="true" className="h-5 w-5 text-ink-soft" />
           Recent Submissions
         </CardTitle>
         {submissions.length > 0 && (
           <Link
             href="/submissions"
-            className="text-sm text-blue-600 hover:underline"
+            className="ts-link text-sm font-medium"
           >
             View All
           </Link>
@@ -76,20 +70,20 @@ export function RecentSubmissions({
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
-                <tr className="border-b border-gray-100">
-                  <th className="pb-3 text-left text-sm font-medium text-gray-500">
+                <tr className="border-b border-line">
+                  <th className="pb-3 text-left text-sm font-medium text-ink-soft">
                     Filing
                   </th>
-                  <th className="pb-3 text-left text-sm font-medium text-gray-500">
+                  <th className="pb-3 text-left text-sm font-medium text-ink-soft">
                     Period
                   </th>
-                  <th className="pb-3 text-left text-sm font-medium text-gray-500 hidden sm:table-cell">
+                  <th className="hidden pb-3 text-left text-sm font-medium text-ink-soft sm:table-cell">
                     Submitted
                   </th>
-                  <th className="pb-3 text-left text-sm font-medium text-gray-500">
+                  <th className="pb-3 text-left text-sm font-medium text-ink-soft">
                     Status
                   </th>
-                  <th className="pb-3 text-left text-sm font-medium text-gray-500 hidden md:table-cell">
+                  <th className="hidden pb-3 text-left text-sm font-medium text-ink-soft md:table-cell">
                     Reference
                   </th>
                 </tr>
@@ -110,7 +104,6 @@ export function RecentSubmissions({
 function SubmissionRow({ submission }: { submission: Submission }) {
   const [copied, setCopied] = useState(false);
   const statusConfig = STATUS_CONFIG[submission.status];
-  const StatusIcon = statusConfig.icon;
 
   const handleCopyReference = async () => {
     if (submission.hmrcReference) {
@@ -121,41 +114,38 @@ function SubmissionRow({ submission }: { submission: Submission }) {
   };
 
   return (
-    <tr className="border-b border-gray-50 hover:bg-gray-50">
-      <td className="py-3 text-sm text-gray-900">{submission.displayName}</td>
-      <td className="py-3 text-sm text-gray-600">
+    <tr className="border-b border-line/60 hover:bg-paper/60">
+      <td className="py-3 text-sm font-medium text-ink">{submission.displayName}</td>
+      <td className="py-3 text-sm text-ink-soft">
         {submission.periodDescription}
       </td>
-      <td className="py-3 text-sm text-gray-600 hidden sm:table-cell">
+      <td className="hidden py-3 text-sm text-ink-soft sm:table-cell">
         {formatDate(submission.submittedAt)}
       </td>
       <td className="py-3">
-        <Badge variant={statusConfig.variant} className="inline-flex items-center gap-1">
-          <StatusIcon className="h-3 w-3" />
-          <span>{statusConfig.label}</span>
-        </Badge>
+        <StatusStamp kind={statusConfig.stampKind} label={statusConfig.label} />
       </td>
-      <td className="py-3 text-sm text-gray-600 hidden md:table-cell">
+      <td className="hidden py-3 text-sm text-ink-soft md:table-cell">
         {submission.hmrcReference ? (
           <button
+            type="button"
             onClick={handleCopyReference}
-            className={cn(
-              "flex items-center gap-1 rounded px-1 hover:bg-gray-100",
-              copied && "text-green-600"
-            )}
-            title="Click to copy"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-transparent px-2 py-1 text-ink transition-colors hover:border-line-strong hover:bg-surface-muted"
+            title="Copy reference"
           >
-            <span className="font-mono">
+            <span className="font-mono tabular-nums">
               {formatReference(submission.hmrcReference)}
             </span>
             {copied ? (
-              <Check className="h-3 w-3" />
+              <span className="font-mono text-xs font-semibold uppercase tracking-[0.1em] text-ink-soft">
+                Copied
+              </span>
             ) : (
-              <Copy className="h-3 w-3 text-gray-400" />
+              <Copy aria-hidden="true" className="h-3.5 w-3.5 text-ink-faint" />
             )}
           </button>
         ) : (
-          <span className="text-gray-400">-</span>
+          <span className="text-ink-faint">—</span>
         )}
       </td>
     </tr>
@@ -165,9 +155,9 @@ function SubmissionRow({ submission }: { submission: Submission }) {
 function RecentSubmissionsEmpty() {
   return (
     <div className="py-8 text-center">
-      <FileText className="mx-auto h-12 w-12 text-gray-300" />
-      <h3 className="mt-4 font-medium text-gray-900">No submissions yet</h3>
-      <p className="mt-1 text-sm text-gray-500">
+      <FileText aria-hidden="true" className="mx-auto h-10 w-10 text-ink-faint" strokeWidth={1.5} />
+      <h3 className="mt-4 font-medium text-ink">No submissions yet</h3>
+      <p className="mt-1 text-sm text-ink-soft">
         Your submission history will appear here once you file your first
         return.
       </p>
@@ -177,7 +167,7 @@ function RecentSubmissionsEmpty() {
 
 function RecentSubmissionsSkeleton() {
   return (
-    <Card>
+    <Card className="border-line bg-surface">
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <div className="flex items-center gap-2">
           <Skeleton className="h-5 w-5 rounded" />
@@ -191,9 +181,9 @@ function RecentSubmissionsSkeleton() {
             <div key={i} className="flex items-center gap-4 py-2">
               <Skeleton className="h-4 w-24" />
               <Skeleton className="h-4 w-20" />
-              <Skeleton className="h-4 w-24 hidden sm:block" />
+              <Skeleton className="hidden h-4 w-24 sm:block" />
               <Skeleton className="h-5 w-20" />
-              <Skeleton className="h-4 w-28 hidden md:block" />
+              <Skeleton className="hidden h-4 w-28 md:block" />
             </div>
           ))}
         </div>

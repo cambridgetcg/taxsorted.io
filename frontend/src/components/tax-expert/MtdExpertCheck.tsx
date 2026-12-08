@@ -17,6 +17,7 @@ import {
   type TaxFact,
 } from "@taxsorted/engine/uk/expert";
 import { parsePounds, INVALID_AMOUNT_MESSAGE } from "@/lib/parse";
+import { StatusStamp } from "@/components/ui/status-stamp";
 
 type AnswerChoice = "yes" | "no" | "unknown";
 type CessationChoice = "continuing" | "ceased" | "unknown";
@@ -269,9 +270,15 @@ function decisionLabel(decision: MtdIncomeTaxDecision["decision"]): string {
 }
 
 function statusClass(status: TaxAnswer<MtdIncomeTaxDecision>["status"]): string {
-  if (status === "determined") return "border-accent/30 bg-accent-soft";
-  if (status === "needs_facts") return "border-amber-300 bg-amber-50";
-  return "border-rose-300 bg-rose-50";
+  if (status === "determined") return "border-[1.5px] border-solid border-line-strong bg-surface";
+  if (status === "needs_facts") return "border-[1.5px] border-dashed border-line-strong bg-surface-muted";
+  return "border-[1.5px] border-solid border-warm/40 bg-warm/5";
+}
+
+function statusStampKind(status: TaxAnswer<MtdIncomeTaxDecision>["status"]): "recorded" | "not-final" | "attention" {
+  if (status === "determined") return "recorded";
+  if (status === "needs_facts") return "not-final";
+  return "attention";
 }
 
 function phaseAssessment(value: MtdIncomeTaxDecision["currentPhase"]["assessment"]): string {
@@ -460,13 +467,13 @@ export function MtdExpertCheck({
       </div>
 
       {Object.keys(errors).length > 0 ? (
-        <div ref={errorSummaryRef} tabIndex={-1} role="alert" className="rounded-2xl border-2 border-red-700 bg-red-50 p-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700">
-          <h2 className="font-semibold text-red-900">There is a problem</h2>
-          {errors._form ? <p className="mt-1 text-base text-red-800">{errors._form}</p> : null}
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-base text-red-800">
+        <div ref={errorSummaryRef} tabIndex={-1} role="alert" className="rounded-2xl border-[1.5px] border-warm/50 bg-warm/5 p-5 text-ink">
+          <h2 className="font-mono text-xs font-bold uppercase tracking-[0.12em] text-warm">There is a problem</h2>
+          {errors._form ? <p className="mt-2 text-base text-ink">{errors._form}</p> : null}
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-base text-ink">
             {Object.entries(errors).filter(([key]) => key !== "_form").map(([key, message]) => (
               <li key={key}>
-                <a href={`#${key}`} className="font-medium text-red-900 underline underline-offset-2">{FIELD_NAMES[key] ?? key}</a>
+                <a href={`#${key}`} className="font-medium text-warm underline decoration-warm/60 underline-offset-4 hover:decoration-warm">{FIELD_NAMES[key] ?? key}</a>
                 {": "}{message}
               </li>
             ))}
@@ -591,7 +598,7 @@ export function MtdExpertCheck({
         </fieldset>
 
         <details className="rounded-3xl border border-line bg-white p-5 sm:p-6">
-          <summary className="cursor-pointer font-semibold text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">Look ahead to the April 2027 and April 2028 phases</summary>
+          <summary className="cursor-pointer font-semibold text-ink">Look ahead to the April 2027 and April 2028 phases</summary>
           <p className="mt-3 text-base text-ink-soft">These stay forecasts until the relevant return and residence position are known.</p>
           <div className="mt-5 grid gap-7 lg:grid-cols-2">
             <FutureYearFields
@@ -626,7 +633,7 @@ export function MtdExpertCheck({
         </details>
 
         <div className="flex flex-wrap items-center gap-4">
-          <button type="submit" className="inline-flex h-12 items-center justify-center rounded-full bg-accent px-7 font-medium text-white hover:bg-accent-deep focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-deep">
+          <button type="submit" className="inline-flex h-12 items-center justify-center rounded-full bg-accent px-7 font-medium text-white hover:bg-accent-deep">
             Check my position
           </button>
           <p className="max-w-xl text-base text-ink-soft">
@@ -658,13 +665,13 @@ function AssessmentResult({
   );
   const graphGaps = whyGraph.nodes.filter((node) => node.kind === "gap");
   return (
-    <section className={`rounded-3xl border p-6 sm:p-8 ${statusClass(result.status)}`}>
+    <section className={`rounded-3xl p-6 sm:p-8 ${statusClass(result.status)}`}>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-sm font-semibold uppercase tracking-wide text-accent">{decisionLabel(answer.decision)}</p>
-          <h2 ref={headingRef} tabIndex={-1} className="mt-2 max-w-3xl text-3xl font-bold tracking-tight text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">{answer.headline}</h2>
+          <StatusStamp kind={statusStampKind(result.status)} label={decisionLabel(answer.decision)} />
+          <h2 ref={headingRef} tabIndex={-1} className="mt-3 max-w-3xl text-3xl font-bold tracking-tight text-ink">{answer.headline}</h2>
         </div>
-        <div className="rounded-full border border-line bg-white px-4 py-2 text-sm text-ink">
+        <div className="rounded-xl border border-line bg-paper px-4 py-2 text-sm text-ink">
           Confidence: <span className="capitalize">{result.confidence.level}</span> <span className="text-ink-soft">(not a probability)</span>
         </div>
       </div>
@@ -677,7 +684,7 @@ function AssessmentResult({
       <p className="mt-3 text-xs text-ink-soft">Assessment evaluated {formatDate(result.applicability.evaluatedOn)} for the position on {formatDate(result.applicability.effectiveDate)}.</p>
 
       {materialUnknowns.length > 0 ? (
-        <div className="mt-6 rounded-2xl border border-amber-400 bg-white p-5">
+        <div className="mt-6 rounded-2xl border-[1.5px] border-dashed border-line-strong bg-paper p-5">
           <h3 className="font-semibold text-ink">What we still need to know</h3>
           <ul className="mt-3 list-disc space-y-2 pl-5 text-base text-ink-soft">
             {materialUnknowns.map((item) => <li key={item.path}><strong className="text-ink">{item.label}:</strong> {item.whyItMatters}</li>)}
@@ -690,7 +697,7 @@ function AssessmentResult({
           <h3 className="text-xl font-semibold text-ink">What to do next</h3>
           <div className="mt-4 grid gap-3 md:grid-cols-2">
             {result.escalation.nextActions.map((action) => action.href ? (
-              <a key={action.id} href={action.href} target="_blank" rel="noreferrer noopener" className="rounded-2xl border border-line bg-white p-4 font-medium text-accent hover:bg-accent-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+              <a key={action.id} href={action.href} target="_blank" rel="noreferrer noopener" className="rounded-2xl border border-line bg-white p-4 font-medium text-accent hover:bg-accent-soft">
                 {action.label}<span className="mt-1 block text-xs font-normal text-ink-soft">Responsible: {action.responsibleParty}</span>
               </a>
             ) : (
@@ -736,7 +743,7 @@ function AssessmentResult({
               <article key={obligation.id} className="rounded-2xl border border-line bg-white p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <p className="font-medium text-ink">{obligation.title}{obligation.condition ? ` — ${obligation.condition}` : ""}</p>
-                  <p className="text-sm font-semibold text-accent">{obligation.dueDate ? formatDate(obligation.dueDate) : "Ongoing"}</p>
+                  <p className="font-mono text-sm font-semibold tabular-nums text-ink">{obligation.dueDate ? formatDate(obligation.dueDate) : "Ongoing"}</p>
                 </div>
                 {obligation.appliesPerBusiness ? (
                   <p className="mt-1 text-sm text-ink-soft">Applies for each activity that has entered quarterly reporting. Exact source-level workload needs its own history.</p>
@@ -755,7 +762,7 @@ function AssessmentResult({
       ) : null}
 
       <details className="mt-7 rounded-2xl border border-line bg-white p-5">
-        <summary className="cursor-pointer font-semibold text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">Review your facts, confidence and boundaries</summary>
+        <summary className="cursor-pointer font-semibold text-ink">Review your facts, confidence and boundaries</summary>
         <h3 className="mt-5 font-semibold text-ink">Facts used</h3>
         <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm md:grid-cols-2">
           {result.facts.provided.map((item) => (
@@ -777,14 +784,14 @@ function AssessmentResult({
       </details>
 
       <details className="mt-5 rounded-2xl border border-line bg-white p-5">
-        <summary className="cursor-pointer font-semibold text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">Show reasoning and official receipts</summary>
+        <summary className="cursor-pointer font-semibold text-ink">Show reasoning and official receipts</summary>
         <div className="mt-5 rounded-2xl border border-line bg-paper p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h3 className="font-semibold text-ink">Trace this answer</h3>
               <p className="mt-1 max-w-3xl text-sm text-ink-soft">This path is TaxSorted analysis, not an HMRC decision. It shows what was decisive, what source gives a rule authority, and where enforcement or appeal routing is still unmapped.</p>
             </div>
-            <a href="https://api.taxsorted.io/v1/why-graph" target="_blank" rel="noreferrer noopener" className="text-sm font-medium text-accent hover:text-accent-deep focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">Machine contract</a>
+            <a href="https://api.taxsorted.io/v1/why-graph" target="_blank" rel="noreferrer noopener" className="ts-link text-sm font-medium">Machine contract</a>
           </div>
           <h4 className="mt-5 text-sm font-semibold text-ink">Decisive reasoning</h4>
           {decisiveReasoning.length > 0 ? (
@@ -800,7 +807,7 @@ function AssessmentResult({
               {decisiveRules.map((node) => (
                 <li key={node.id}>
                   {node.record?.kind === "external-resource" || node.record?.kind === "dataset-record" ? (
-                    <a href={node.record.href} target="_blank" rel="noreferrer noopener" className="font-medium text-accent hover:text-accent-deep focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">{node.label}</a>
+                    <a href={node.record.href} target="_blank" rel="noreferrer noopener" className="ts-link font-medium">{node.label}</a>
                   ) : <span className="font-medium text-ink">{node.label}</span>}
                   <span className="ml-2">{node.description}</span>
                 </li>
@@ -819,7 +826,7 @@ function AssessmentResult({
         </ol>
         <div className="mt-5 grid gap-3 md:grid-cols-2">
           {result.evidence.sources.map((source) => (
-            <a key={source.id} href={source.url} target="_blank" rel="noreferrer noopener" className="rounded-2xl border border-line p-4 hover:bg-accent-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+            <a key={source.id} href={source.url} target="_blank" rel="noreferrer noopener" className="rounded-2xl border border-line p-4 hover:bg-accent-soft">
               <span className="text-xs font-semibold uppercase tracking-wide text-accent">{sourceKind(source.kind)} · {legalForce(source.legalForce)}</span>
               <span className="mt-1 block font-medium text-ink">{source.title}</span>
               <span className="mt-1 block text-xs text-ink-soft">Retrieved {formatDate(source.retrievedOn)} · scheduled review {formatDate(source.reviewDueOn)}</span>
@@ -873,7 +880,7 @@ function FutureYearFields({
 }
 
 function ResultMetric({ label, value }: { label: string; value: string }) {
-  return <div className="rounded-2xl border border-line bg-white p-4"><p className="text-xs uppercase tracking-wide text-ink-soft">{label}</p><p className="mt-2 text-xl font-semibold text-ink">{value}</p></div>;
+  return <div className="rounded-2xl border border-line bg-paper p-4"><p className="font-mono text-xs uppercase tracking-[0.1em] text-ink-soft">{label}</p><p className="mt-2 font-mono text-xl font-semibold tabular-nums text-ink">{value}</p></div>;
 }
 
 function Choice({ id, label, value, onChange }: { id: string; label: string; value: AnswerChoice; onChange: (value: AnswerChoice) => void }) {
@@ -888,7 +895,7 @@ function SelectField({ id, label, value, options, onChange }: { id: string; labe
   return (
     <label htmlFor={id} className="block">
       <span className="block text-base font-medium text-ink">{label}</span>
-      <select id={id} value={value} onChange={(event) => onChange(event.target.value)} className="mt-2 h-11 w-full rounded-xl border border-ink-soft bg-white px-3 text-base text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+      <select id={id} value={value} onChange={(event) => onChange(event.target.value)} className="mt-2 h-11 w-full rounded-xl border border-ink-soft bg-white px-3 text-base text-ink">
         {options.map(([option, text]) => <option key={option} value={option}>{text}</option>)}
       </select>
     </label>
@@ -900,8 +907,8 @@ function MoneyField({ id, label, value, error, onChange }: { id: keyof FormState
   return (
     <label htmlFor={id} className="block">
       <span className="block text-base font-medium text-ink">{label}</span>
-      <input id={id} value={value} onChange={(event) => onChange(event.target.value)} inputMode="decimal" placeholder="£0" aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined} className="mt-2 h-11 w-full rounded-xl border border-ink-soft bg-white px-3 text-base text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" />
-      {error ? <span id={errorId} className="mt-1 block text-sm text-red-700">{error}</span> : null}
+      <input id={id} value={value} onChange={(event) => onChange(event.target.value)} inputMode="decimal" placeholder="£0" aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined} className="mt-2 h-11 w-full rounded-xl border border-ink-soft bg-white px-3 text-base text-ink" />
+      {error ? <span id={errorId} className="mt-1 block text-sm font-medium text-warm">{error}</span> : null}
     </label>
   );
 }
@@ -911,8 +918,8 @@ function DateField({ id, label, value, error, onChange }: { id: keyof FormState;
   return (
     <label htmlFor={id} className="block">
       <span className="block text-base font-medium text-ink">{label}</span>
-      <input id={id} type="date" value={value} onChange={(event) => onChange(event.target.value)} aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined} className="mt-2 h-11 w-full rounded-xl border border-ink-soft bg-white px-3 text-base text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" />
-      {error ? <span id={errorId} className="mt-1 block text-sm text-red-700">{error}</span> : null}
+      <input id={id} type="date" value={value} onChange={(event) => onChange(event.target.value)} aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined} className="mt-2 h-11 w-full rounded-xl border border-ink-soft bg-white px-3 text-base text-ink" />
+      {error ? <span id={errorId} className="mt-1 block text-sm font-medium text-warm">{error}</span> : null}
     </label>
   );
 }

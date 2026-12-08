@@ -188,7 +188,10 @@ describe("SiteNav", () => {
       "/checkup",
     );
     expect(screen.getByRole("link", { name: "Money records" })).toHaveAttribute("href", "/books");
-    expect(screen.getByRole("combobox", { name: "Language" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Navigation language" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Navigation language" })).toHaveAccessibleDescription(
+      "Changes menu labels. Page content is in English.",
+    );
   });
 
   it("gives every door one plain line of scent in the menu — as description, not name noise", () => {
@@ -263,11 +266,13 @@ describe("SiteNav", () => {
   it("translates the new destinations without losing route state or the language control", () => {
     navigation.pathname = "/checkup/";
     render(<I18nProvider><SiteNav /></I18nProvider>);
-    fireEvent.change(screen.getByRole("combobox", { name: "Language" }), { target: { value: "ur" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Navigation language" }), { target: { value: "ur" } });
 
     expect(screen.getByRole("link", { name: "خدمات" })).toHaveAttribute("href", "/services");
     expect(screen.getByRole("link", { name: "میرا ٹیکس سال" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("combobox", { name: "زبان" })).toHaveValue("ur");
+    const urduSelect = screen.getByRole("combobox", { name: "نیویگیشن کی زبان" });
+    expect(urduSelect).toHaveValue("ur");
+    expect(urduSelect).toHaveAccessibleDescription("صرف نیویگیشن مینو کا ترجمہ ہوتا ہے؛ صفحے کا مواد انگریزی میں ہے۔");
     expect(document.documentElement).toHaveAttribute("dir", "rtl");
     // The brand name is not translated; the home link keeps it.
     expect(screen.getByRole("link", { name: /^TaxSorted/ })).toHaveAttribute("href", "/");
