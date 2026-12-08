@@ -31,6 +31,7 @@ describe('ITSA quarters 2026-27', () => {
     expect(p.quarterlyPoints).toBe(true)
     expect(p.note).toMatch(/after 2026-27/)
     expect(p.note).toMatch(/not a full penalty position/i)
+    expect(p.note).toMatch(/6 April 2027/)
     expect(p.note).toMatch(/late payment penalties are separate/i)
   })
 })

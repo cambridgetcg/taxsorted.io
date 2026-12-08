@@ -93,7 +93,7 @@ export function penaltyPosition(taxYear: TaxYear): { quarterlyPoints: boolean; n
   }
   return {
     quarterlyPoints: true,
-    note: 'Points-based regime for tax years after 2026-27: 1 penalty point per missed quarterly update deadline; a £200 penalty applies once 4 points are reached. This is not a full penalty position: missed tax-return deadlines also earn points, once at the threshold a further £200 penalty applies each time another submission deadline is missed, the threshold can differ (2 points if you become exempt in 2027-28), and late payment penalties are separate.',
+    note: 'Points-based regime for tax years after 2026-27: 1 penalty point per missed quarterly update deadline; a £200 penalty applies once 4 points are reached. This is not a full penalty position: people first mandated into MTD from 6 April 2027 have no penalty points for late quarterly updates in their first tax year (2027-28), missed tax-return deadlines also earn points, once at the threshold a further £200 penalty applies each time another submission deadline is missed, the threshold can differ (2 points if you become exempt in 2027-28), and late payment penalties are separate.',
     source: PENALTIES_SOURCE,
   }
 }

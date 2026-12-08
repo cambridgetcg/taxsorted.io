@@ -66,11 +66,13 @@ a charity, a trust: same plain words, same engine. The underlying tools cover si
 Underneath sits one engine; every country is rules, dates and words plugged into it —
 never a fork of the product. The UK is drawn first and drawn deep: the proof, not the limit.
 
-TaxSorted's public-law reference corpus and base public datasets are a **commons**:
-no price, no bait tier, no donations button and no percentage of a refund or displayed
-saving. Code and content have the reuse licences described in [CONTENT-LICENSE](CONTENT-LICENSE);
-the development repository is currently private and public source downloads are pending.
-Any future funding route needs a fresh written boundary review and cannot
+TaxSorted's consumer tools, public-law reference corpus and base public datasets are a
+**commons**: no consumer price, no bait tier, no donations button and no percentage of a refund
+or displayed saving. Code and content have the reuse licences described in
+[CONTENT-LICENSE](CONTENT-LICENSE); the development repository is currently private and public
+source downloads are pending. Separately bounded commercial B2B/agent compute API funding
+(via Stripe under Mindicraft Limited; planned, not yet live) is governed by the written
+[December 2026 money-boundary addendum](docs/MONEY-BOUNDARY-ADDENDUM-2026-12-08.md) and cannot
 become the practical gate to public law or to a person's understandable record. People file their
 own taxes; we pave the road.
 
@@ -332,6 +334,7 @@ are never published or shared (HMRC policy). See `api/RUNBOOK.md`.
 
 ## Documentation
 
+- [`docs/MONEY-BOUNDARY-ADDENDUM-2026-12-08.md`](docs/MONEY-BOUNDARY-ADDENDUM-2026-12-08.md) — recorded G3 regulatory, privacy and incentive boundary review for planned paid B2B/agent API services under Mindicraft Limited while keeping consumer TaxSorted free
 - [`docs/SERVICE-REBUILD.md`](docs/SERVICE-REBUILD.md) — current roadmap, progress map, user needs, next development and release dependencies
 - [`docs/README.md`](docs/README.md) — current contracts, workflow ownership and historical plans
 - [`docs/PRODUCTION-GAPS.md`](docs/PRODUCTION-GAPS.md) — prioritized fixes, dependencies and acceptance checks

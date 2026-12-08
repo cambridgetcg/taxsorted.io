@@ -20,9 +20,12 @@ heavy lifting in software.
    penalties are facts to plan around, never scare tactics.
 4. **Everyone wins, accountants included.** Less rote work, more advice, more reach. They
    become educators — and they can lobby to cut the rules that make no sense.
-5. **Money never steers the answer.** TaxSorted is a free commons. No paid tier, donation ramp,
-   contingent fee, provider commission or displayed saving may decide what a person sees. Any
-   future funding needs a fresh written boundary review before it touches the product.
+5. **Money never steers the answer.** TaxSorted's public tools, guides, local records and base
+   datasets are a free commons. No consumer paid tier, donation ramp, contingent fee, provider
+   commission or displayed saving may decide what a person sees. Separately bounded B2B and
+   machine/agent API funding is governed by the written
+   [December 2026 money-boundary addendum](docs/MONEY-BOUNDARY-ADDENDUM-2026-12-08.md) (planned;
+   not yet live).
 6. **Derive, never key.** Figures are computed from your records, not retyped. The boxes are
    a view, not a form.
 7. **Both worlds.** Every answer we safely expose to a person should have a machine-readable
@@ -38,13 +41,18 @@ amplification, see the [public data design charter](docs/PUBLIC-DATA-CHARTER.md)
 
 ## The money boundary
 
-- The product, submission path, public-law reference corpus and base public datasets are free.
-- There is no paid tier, donation button, contingent refund fee or percentage of a displayed
-  saving inside TaxSorted.
+- The consumer product, submission path, public-law reference corpus and base public datasets
+  are free.
+- There is no consumer paid tier, donation button, contingent refund fee or percentage of a
+  displayed saving inside TaxSorted.
 - No provider commission or commercial relationship may change an option's rank or prominence.
-- A future grant, institutional service or other funding route needs a written regulatory,
-  privacy and incentive review first. It cannot make payment the practical gate to public law or
-  to a person's understandable record.
+- Commercial B2B/agent compute APIs and commercial AGPL dual-licensing are approved in scope
+  under Mindicraft Limited via Stripe in the written
+  [December 2026 money-boundary addendum](docs/MONEY-BOUNDARY-ADDENDUM-2026-12-08.md) (not yet
+  live). They cannot degrade accuracy, store taxpayer facts, steer answers, or make payment the
+  practical gate to public law or to a person's understandable record.
+- Any wider funding route (such as consumer paid tiers or managed adviser services) needs a
+  fresh written regulatory, privacy and incentive review first.
 
 ## How we keep it clean
 

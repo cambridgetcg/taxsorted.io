@@ -37,6 +37,7 @@ manual acceptance cases and a result template whose default status is NOT RUN.
 | 5 | [API contract](API.md) | Public discovery, workspace keys, bounded tasks and published machine contracts |
 | 6 | [Public-data charter](PUBLIC-DATA-CHARTER.md) | Evidence, reuse, privacy and publication conditions for public datasets |
 | 7 | [Understanding method](UNDERSTANDING-METHOD.md) | The explanation layer over existing facts, sources, rules and gaps |
+| 8 | [Money-boundary addendum (2026-12-08)](MONEY-BOUNDARY-ADDENDUM-2026-12-08.md) | Recorded G3 regulatory, privacy and incentive review for planned paid B2B/agent API funding while keeping consumer TaxSorted free |
 
 ## Follow a workflow
 

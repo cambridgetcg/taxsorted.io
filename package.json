@@ -17,7 +17,8 @@
   },
   "scripts": {
     "test": "npm run test --workspaces --if-present",
-    "test:infrastructure": "node --test scripts/release/frontend-contract.test.mjs infrastructure/testing/__tests__/*.test.mjs",
+    "test:infrastructure": "node --test scripts/release/frontend-contract.test.mjs scripts/__tests__/check-source-freshness.test.mjs infrastructure/testing/__tests__/*.test.mjs",
+    "check:source-freshness": "node scripts/check-source-freshness.mjs --warn-days=14",
     "check:release-pages": "node scripts/release/frontend-contract.mjs check-build",
     "infrastructure:restore": "node infrastructure/testing/database-recovery.mjs --allow-local-container",
     "build": "npm run build --workspace frontend",
