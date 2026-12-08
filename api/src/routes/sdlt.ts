@@ -325,6 +325,28 @@ export interface SdltRouteOptions {
   today?: () => string;
 }
 
+const sdltValidationRecoveryActions = [
+  {
+    id: "inspect-professional-openapi",
+    method: "GET" as const,
+    href: "/openapi/professional-tools-uk.json",
+    accepts: [
+      "application/vnd.oai.openapi+json;version=3.1",
+      "application/json",
+    ],
+    description:
+      'Inspect the strict SdltCalculationRequest schema (integer pence; supply literal "unknown" where a legal classification is not known).',
+  },
+  {
+    id: "inspect-agent-tool-catalog",
+    method: "GET" as const,
+    href: "/v1/agent/tools",
+    accepts: ["application/json"],
+    description:
+      "Read the Draft 2020-12 input schema and a validated synthetic request example for taxsorted_uk_sdlt_calculate.",
+  },
+];
+
 export function createSdltRoutes(options: SdltRouteOptions = {}) {
   const today = options.today ?? utcToday;
   const routes = new OpenAPIHono({
@@ -340,6 +362,7 @@ export function createSdltRoutes(options: SdltRouteOptions = {}) {
               code: issue.code,
               message: issue.message,
             })),
+            nextActions: sdltValidationRecoveryActions,
           },
           422
         );
@@ -361,6 +384,7 @@ export function createSdltRoutes(options: SdltRouteOptions = {}) {
             code: error.code,
             message: error.message,
           })),
+          nextActions: sdltValidationRecoveryActions,
         },
         422
       );

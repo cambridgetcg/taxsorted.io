@@ -63,6 +63,7 @@ describe("public sitemap", () => {
     const urls = sitemap().map((entry) => entry.url);
     for (const path of [
       "/about/",
+      "/agents/",
       "/books/",
       "/books/connect/",
       "/tools/",

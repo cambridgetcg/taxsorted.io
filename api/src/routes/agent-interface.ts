@@ -32,6 +32,14 @@ import {
   whyGraphOpenApiPath,
   whyGraphSchemaPath,
 } from "./why-graph.js";
+import {
+  agentToolsPath,
+  bothWorldsJourneys,
+  buildAgentToolsCatalog,
+  llmsTxtMarkdown,
+  llmsTxtPath,
+  wellKnownLlmsTxtPath,
+} from "./agent-tools.js";
 
 const apiOrigin = "https://api.taxsorted.io";
 const humanOrigin = "https://taxsorted.io";
@@ -141,8 +149,11 @@ schema-version: taxsorted.agent-manifest/1
 name: TaxSorted
 what: sourced public data and bounded tools for UK tax, politics, charities and public funding
 human-door: ${humanOrigin}/
+agent-guide: GET ${humanOrigin}/agents/
 agent-door: ${apiOrigin}${wakePath}
 wake: GET ${apiOrigin}${wakePath}
+agent-tools: GET ${apiOrigin}${agentToolsPath}
+llms-txt: GET ${apiOrigin}${llmsTxtPath}
 open-data: GET ${apiOrigin}${catalogPath}
 rights: GET ${apiOrigin}${rightsPath}
 openapi-public: GET ${apiOrigin}/openapi-public.json
@@ -195,6 +206,7 @@ case-commons-training-examples-ndjson: GET ${apiOrigin}${caseCommonsTrainingExam
 case-commons-training-schema: GET ${apiOrigin}${caseCommonsTrainingSchemaPath}
 case-commons-openapi: GET ${apiOrigin}${caseCommonsOpenApiPath}
 case-commons-agenttool-local-mirror: ${caseCommonsAgentToolGuide}
+case-commons-agenttool-local-mirror-access: a GitHub account and repository access are required; direct HTTPS API endpoints remain public
 case-commons-agenttool-sdk: optional @agenttool/sdk 0.16.3 DataClient; exact npm artifact with verified lockfile integrity; one verified public packet to a caller-operated loopback agent-data/v1 node; dry-run by default; no hosted AgentTool write
 case-commons-scope: curated approved public packets from decided public records; one England-and-Wales deep case; source-resolving remedies and money meanings
 case-commons-derived-gate: case interpretations, WhyGraphs and training records require a separate exact derived-release approval
@@ -218,6 +230,7 @@ professional-opportunities-assessment-schema: GET ${apiOrigin}${professionalOppo
 professional-opportunities-rights: GET ${apiOrigin}${professionalOpportunitiesRightsPath}
 professional-opportunities-openapi: GET ${apiOrigin}${professionalOpportunitiesOpenApiPath}
 professional-opportunities-agenttool-guide: ${professionalOpportunitiesAgentToolGuide}
+professional-opportunities-agenttool-guide-access: a GitHub account and repository access are required; direct HTTPS API endpoints remain public
 professional-opportunities-agenttool-sdk: optional @agenttool/sdk 0.16.3; exact npm artifact with verified lockfile integrity; direct HTTPS remains the universal door; no hosted AgentTool write
 professional-opportunities-scope: source-backed classes of specialist UK tax work, institutional scrutiny, separate money meanings and a blank finite local assessment
 professional-opportunities-status-boundary: the user must independently verify the status required for the exact work; TaxSorted verifies no professional; no claim that all UK tax work has one universal licence
@@ -373,7 +386,9 @@ function publicHeaders(
       `</openapi-public.json>; rel="service-desc"; type="application/vnd.oai.openapi+json;version=3.1"; title="Public read API"`,
       `</openapi.json>; rel="related"; type="application/vnd.oai.openapi+json;version=3.1"; title="Full API"`,
       `<${releaseDiscoveryHandles.ledger}>; rel="collection"; type="application/json"; title="Public release checkpoints"`,
+      `<${agentToolsPath}>; rel="collection"; type="application/json"; title="Agent tool catalog"`,
       `</agent.txt>; rel="alternate"; type="text/plain"`,
+      `<${llmsTxtPath}>; rel="alternate"; type="text/markdown"; title="LLM markdown orientation"`,
       `<${xeniaAttribution.source}>; rel="related"; title="XENIA"`,
       `<${xeniaAttribution.licence.url}>; rel="license"; title="Agent doorway content licence"`,
     ].join(", "),
@@ -684,6 +699,30 @@ export function buildAgentWakePayload(options: AgentInterfaceOptions = {}) {
       manifests: {
         primary: "/agent.txt",
         wellKnownMirror: "/.well-known/agent.txt",
+        llmsTxt: llmsTxtPath,
+        wellKnownLlmsTxt: wellKnownLlmsTxtPath,
+        humanGuide: `${humanOrigin}/agents/`,
+      },
+      agentTools: {
+        href: agentToolsPath,
+        schema: "taxsorted.agent-tools/1",
+        humanGuide: `${humanOrigin}/agents/`,
+        annotationVocabulary: "mcp-annotations-compatible",
+        access: {
+          methods: ["GET", "HEAD", "OPTIONS"],
+          authentication: "none",
+          account: "none",
+          session: "none",
+          cookies: "none",
+          writes: "none",
+          cors: "*",
+        },
+        boundaries: {
+          storesInputFacts: false,
+          usedForTraining: false,
+          filesWithHmrc: false,
+          linkedTaskAccessDeclaredPerTool: true,
+        },
       },
       charityAccountability: {
         framework: charityAccountabilityPath,
@@ -795,6 +834,12 @@ export function buildAgentWakePayload(options: AgentInterfaceOptions = {}) {
           client: "DataClient",
           custody: "caller-operated-loopback-agent-data-node",
           guide: caseCommonsAgentToolGuide,
+          guideAccess: {
+            accountRequired: true,
+            repositoryAccessRequired: true,
+            visibility: "repository-collaborators",
+            directHttpsApiPublic: true,
+          },
           defaultEffect: "dry-run-verification-only",
           writeEffect:
             "One explicit caller-directed local collect operation containing only the verified public packet.",
@@ -841,6 +886,12 @@ export function buildAgentWakePayload(options: AgentInterfaceOptions = {}) {
           sdk: "@agenttool/sdk",
           version: "0.16.3",
           guide: professionalOpportunitiesAgentToolGuide,
+          guideAccess: {
+            accountRequired: true,
+            repositoryAccessRequired: true,
+            visibility: "repository-collaborators",
+            directHttpsApiPublic: true,
+          },
           directHttpsIsUniversalDoor: true,
           hostedAgentToolWrite: false,
           privateMatterFacts: false,
@@ -1055,6 +1106,7 @@ export function buildAgentWakePayload(options: AgentInterfaceOptions = {}) {
       },
       datasets: datasetHandles(catalog),
     },
+    bothWorlds: [...bothWorldsJourneys],
     evidenceLanes: [
       evidenceLane(
         catalog,
@@ -1107,6 +1159,22 @@ export function buildAgentWakePayload(options: AgentInterfaceOptions = {}) {
       },
     ],
     nextActions: [
+      {
+        id: "inspect-agent-tool-catalog",
+        method: "GET",
+        href: agentToolsPath,
+        accepts: ["application/json"],
+        description:
+          "Read MCP-compatible tool descriptors, JSON Schemas, auth scopes, review stops and validated synthetic examples for TaxSorted's public and stateless endpoints.",
+      },
+      {
+        id: "read-llms-orientation",
+        method: "GET",
+        href: llmsTxtPath,
+        accepts: ["text/markdown"],
+        description:
+          "Read the concise Markdown orientation for LLM and coding agents.",
+      },
       {
         id: "read-open-data-catalog",
         method: "GET",
@@ -1270,6 +1338,9 @@ function sendWake(c: Context, body: string, etag: string) {
 export function createAgentInterfaceRoutes(options: AgentInterfaceOptions = {}) {
   const app = new Hono();
   const manifestEtag = representationEtag(agentManifestText);
+  const llmsEtag = representationEtag(llmsTxtMarkdown);
+  const toolsBody = canonicalJson(buildAgentToolsCatalog(apiOrigin));
+  const toolsEtag = representationEtag(toolsBody);
   const currentWake = () => {
     const body = canonicalJson(buildAgentWakePayload(options));
     return { body, etag: representationEtag(body) };
@@ -1295,12 +1366,57 @@ export function createAgentInterfaceRoutes(options: AgentInterfaceOptions = {}) 
     return c.body(agentManifestText, 200);
   };
 
+  const llmsGuide = (canonicalPath: string) => (c: Context) => {
+    const parameters = queryParameters(c);
+    if (parameters.length)
+      return queryError(c, parameters, canonicalPath, ["text/markdown"]);
+
+    publicHeaders(
+      c,
+      llmsEtag,
+      canonicalPath,
+      "text/markdown; charset=utf-8",
+      "taxsorted.llms-txt/1",
+      llmsTxtPath,
+    );
+    if (ifNoneMatchMatches(c.req.header("If-None-Match"), llmsEtag)) {
+      return c.body(null, 304);
+    }
+    if (c.req.method === "HEAD") return c.body(null, 200);
+    return c.body(llmsTxtMarkdown, 200);
+  };
+
   app.on(["GET", "HEAD"], "/agent.txt", manifest("/agent.txt"));
   app.on(
     ["GET", "HEAD"],
     "/.well-known/agent.txt",
     manifest("/.well-known/agent.txt"),
   );
+  app.on(["GET", "HEAD"], llmsTxtPath, llmsGuide(llmsTxtPath));
+  app.on(
+    ["GET", "HEAD"],
+    wellKnownLlmsTxtPath,
+    llmsGuide(wellKnownLlmsTxtPath),
+  );
+  app.on(["GET", "HEAD"], agentToolsPath, (c) => {
+    const parameters = queryParameters(c);
+    if (parameters.length)
+      return queryError(c, parameters, agentToolsPath, ["application/json"]);
+
+    publicHeaders(
+      c,
+      toolsEtag,
+      agentToolsPath,
+      "application/json; charset=utf-8",
+      "taxsorted.agent-tools/1",
+      agentToolsPath,
+    );
+    if (ifNoneMatchMatches(c.req.header("If-None-Match"), toolsEtag)) {
+      return c.body(null, 304);
+    }
+    if (c.req.method === "HEAD") return c.body(null, 200);
+    return c.body(toolsBody, 200);
+  });
   app.on(["GET", "HEAD"], wakePath, (c) => {
     const wake = currentWake();
     return sendWake(c, wake.body, wake.etag);
@@ -1317,6 +1433,9 @@ export function createAgentInterfaceRoutes(options: AgentInterfaceOptions = {}) 
     { path: "/", accepts: ["application/json"] },
     { path: "/agent.txt", accepts: ["text/plain"] },
     { path: "/.well-known/agent.txt", accepts: ["text/plain"] },
+    { path: llmsTxtPath, accepts: ["text/markdown"] },
+    { path: wellKnownLlmsTxtPath, accepts: ["text/markdown"] },
+    { path: agentToolsPath, accepts: ["application/json"] },
     { path: wakePath, accepts: ["application/json"] },
   ]) {
     app.all(path, (c) => methodError(c, path, accepts));

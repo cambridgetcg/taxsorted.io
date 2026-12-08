@@ -22,6 +22,7 @@
     { "path": "/file", "title": "File and pay | TaxSorted", "heading": "File and pay." },
     { "path": "/put-it-right", "title": "Put it right — correct, appeal or get help | TaxSorted", "heading": "A mistake is not the end of the road." },
     { "path": "/trust", "title": "Trust and boundaries — data, capability and control | TaxSorted", "heading": "The boundary should be as visible as the feature." },
+    { "path": "/agents", "title": "Machine doorway — TaxSorted for AI agents and developers | TaxSorted", "heading": "One engine. Two worlds." },
     { "path": "/learn", "title": "Learn by playing with money decisions — TaxSorted", "heading": "Learn by playing with the numbers." },
     { "path": "/passport", "title": "Tax summary and handover — TaxSorted", "heading": "Your tax position, ready to explain." },
     { "path": "/uk/charities", "title": "How UK charities work — TaxSorted", "heading": "Check a charity, understand its tax, ask it for help." },

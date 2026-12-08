@@ -266,6 +266,17 @@ describe("agent interface", () => {
     );
     expect(body).toContain("xenia-credit: XENIA by Yu and Fable");
     expect(body).toContain("xenia-conformance-claim: none");
+    expect(body).toContain("agent-guide: GET https://taxsorted.io/agents/");
+    expect(body).toContain(
+      "agent-tools: GET https://api.taxsorted.io/v1/agent/tools",
+    );
+    expect(body).toContain("llms-txt: GET https://api.taxsorted.io/llms.txt");
+    expect(body).toContain(
+      "case-commons-agenttool-local-mirror-access: a GitHub account and repository access are required; direct HTTPS API endpoints remain public",
+    );
+    expect(body).toContain(
+      "professional-opportunities-agenttool-guide-access: a GitHub account and repository access are required; direct HTTPS API endpoints remain public",
+    );
     expect(body).toContain(
       "corrections-account: a GitHub account and repository access are required; issues are visible to repository collaborators",
     );
@@ -486,6 +497,12 @@ describe("agent interface", () => {
         custody: "caller-operated-loopback-agent-data-node",
         guide:
           "https://github.com/cambridgetcg/taxsorted.io/blob/main/research/uk/case-commons/AGENTTOOL.md",
+        guideAccess: {
+          accountRequired: true,
+          repositoryAccessRequired: true,
+          visibility: "repository-collaborators",
+          directHttpsApiPublic: true,
+        },
         defaultEffect: "dry-run-verification-only",
         writeEffect:
           "One explicit caller-directed local collect operation containing only the verified public packet.",
@@ -743,8 +760,60 @@ describe("agent interface", () => {
         }),
       ]),
     );
+    expect(body.resources.manifests).toMatchObject({
+      primary: "/agent.txt",
+      wellKnownMirror: "/.well-known/agent.txt",
+      llmsTxt: "/llms.txt",
+      wellKnownLlmsTxt: "/.well-known/llms.txt",
+      humanGuide: "https://taxsorted.io/agents/",
+    });
+    expect(body.resources.agentTools).toMatchObject({
+      href: "/v1/agent/tools",
+      schema: "taxsorted.agent-tools/1",
+      annotationVocabulary: "mcp-annotations-compatible",
+    });
+    expect(body.resources.caseCommons.optionalAgentToolBridge.guideAccess).toEqual({
+      accountRequired: true,
+      repositoryAccessRequired: true,
+      visibility: "repository-collaborators",
+      directHttpsApiPublic: true,
+    });
+    expect(
+      body.resources.professionalOpportunities.optionalAgentToolBridge
+        .guideAccess,
+    ).toEqual({
+      accountRequired: true,
+      repositoryAccessRequired: true,
+      visibility: "repository-collaborators",
+      directHttpsApiPublic: true,
+    });
+    expect(body.bothWorlds).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: "agent-doorway", mode: "public-read" }),
+        expect.objectContaining({
+          id: "mtd-income-tax-readiness",
+          mode: "credentialed-stateless-api",
+        }),
+        expect.objectContaining({
+          id: "my-tax-year-and-preparation",
+          mode: "browser-local-only",
+        }),
+      ]),
+    );
     expect(body.nextActions).toEqual(
       expect.arrayContaining([
+        expect.objectContaining({
+          id: "inspect-agent-tool-catalog",
+          method: "GET",
+          href: "/v1/agent/tools",
+          accepts: ["application/json"],
+        }),
+        expect.objectContaining({
+          id: "read-llms-orientation",
+          method: "GET",
+          href: "/llms.txt",
+          accepts: ["text/markdown"],
+        }),
         expect.objectContaining({
           id: "read-open-data-catalog",
           method: "GET",
@@ -830,7 +899,12 @@ describe("agent interface", () => {
       detail: "No public API route matches this request.",
       instance: "/",
       error: "no_such_door",
-      nextActions: [{ method: "GET", href: "/agent.txt" }],
+      nextActions: [
+        expect.objectContaining({ method: "GET", href: "/agent.txt" }),
+        expect.objectContaining({ method: "GET", href: "/v1/wake" }),
+        expect.objectContaining({ method: "GET", href: "/v1/agent/tools" }),
+        expect.objectContaining({ method: "GET", href: "/llms.txt" }),
+      ],
     });
 
     const rejectedJson = await app.request("/", {

@@ -86,7 +86,19 @@ describe("developer API boundary", () => {
     expect(document.paths).toHaveProperty("/");
     expect(document.paths).toHaveProperty("/agent.txt");
     expect(document.paths).toHaveProperty("/.well-known/agent.txt");
+    expect(document.paths).toHaveProperty("/llms.txt");
+    expect(document.paths).toHaveProperty("/.well-known/llms.txt");
     expect(document.paths).toHaveProperty("/v1/wake");
+    expect(document.paths).toHaveProperty("/v1/agent/tools");
+    expect(document.paths["/v1/agent/tools"].get).toMatchObject({
+      operationId: "listTaxSortedAgentTools",
+      security: [],
+    });
+    expect(
+      document.paths["/v1/agent/tools"].get.responses[200].content[
+        "application/json"
+      ].schema.$ref,
+    ).toBe("#/components/schemas/AgentToolsCatalog");
     expect(document.paths["/v1/wake"].get).toMatchObject({
       operationId: "wakeTaxSortedAgent",
       security: [],
@@ -1602,7 +1614,19 @@ describe("developer API boundary", () => {
     });
     expect(response.status).toBe(422);
     expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(await response.json()).toMatchObject({ error: "invalid_request" });
+    expect(await response.json()).toMatchObject({
+      error: "invalid_request",
+      nextActions: expect.arrayContaining([
+        expect.objectContaining({
+          method: "GET",
+          href: "/openapi/professional-tools-uk.json",
+        }),
+        expect.objectContaining({
+          method: "GET",
+          href: "/v1/agent/tools",
+        }),
+      ]),
+    });
     expect(browserSessionCalls()).toBe(0);
   });
 
