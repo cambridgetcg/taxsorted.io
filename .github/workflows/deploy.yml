@@ -1,7 +1,10 @@
 name: Test, build and deploy
 
-# Pull requests run the complete quality gate. A push or manual run on main
-# continues through the production preflight and both deployments.
+# Pull requests and pushes to main run the complete secret-free quality gate.
+# Production deploys normally run locally with operator-owned credentials via
+# scripts/release/deploy-local.sh (see scripts/release/README.md). A manual
+# workflow_dispatch on main can still run the hosted release if GitHub secrets
+# are provisioned.
 on:
   push:
     branches: [main]
@@ -39,7 +42,7 @@ jobs:
           fi
 
       - name: Require every production credential before release work begins
-        if: github.ref == 'refs/heads/main'
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
           TAX_EXPERT_CANARY_API_KEY: ${{ secrets.TAX_EXPERT_CANARY_API_KEY }}
@@ -101,7 +104,7 @@ jobs:
   # The API ships first. A failed or skipped API deploy must never leave a new
   # frontend pointing at an older API contract.
   deploy-api:
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     needs: [test-build, validate-headers]
     outputs:
@@ -340,7 +343,7 @@ jobs:
         run: bash scripts/release/smoke-api.sh
 
   deploy-frontend:
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     needs: deploy-api
     steps:
@@ -480,7 +483,7 @@ jobs:
   # exact header-assembly code path production uses before either production
   # system changes.
   validate-headers:
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     needs: test-build
     steps:

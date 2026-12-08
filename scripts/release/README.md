@@ -1,12 +1,18 @@
 # Release checks
 
-The production workflow stays in
-[`deploy.yml`](../../.github/workflows/deploy.yml). Run the offline contract checks
-from the repository root with Node 22. Run the live Bash smoke scripts only as part
-of an authorised release or an explicitly scoped operator check.
+The CI workflow stays in
+[`deploy.yml`](../../.github/workflows/deploy.yml) (secret-free quality gates on
+pull requests and pushes to `main`; manual `workflow_dispatch` on `main` if
+GitHub release secrets are provisioned). Local operator releases run through
+[`deploy-local.sh`](deploy-local.sh) using local `flyctl` and `wrangler`
+sessions plus optional scoped secrets (for example via a local Keychain
+wrapper). Run the offline contract checks from the repository root with Node 22.
+Run the live Bash smoke scripts only as part of an authorised release or an
+explicitly scoped operator check.
 
 | Script | Reads and prerequisites | Effect |
 | --- | --- | --- |
+| `deploy-local.sh [--dry-run] [--in-place] [--skip-quality-gate]` | Clean Git tree, local `flyctl` and `wrangler` logins, optional `TAX_EXPERT_CANARY_API_KEY` and `HMRC_*` / `GOV_VENDOR_PUBLIC_IP` env vars | Captures rollback points, checks append-only ledgers, runs quality gates, deploys API first to Fly.io, aligns and deploys frontend to Cloudflare Pages, and runs live smoke checks. `--dry-run` stops before any remote mutation. |
 | `frontend-contract.mjs check-build [directory]` | Local generated pages; defaults to `frontend/out` | Checks the shared page contract without network access, credentials or writes. |
 | `frontend-contract.mjs check-page /route html-file` | One already-fetched HTML response | Applies the same page criteria used for generated output; exits nonzero on a missing or wrong page. No network access. |
 | `smoke-api.sh` | Deployed `api.taxsorted.io`, tracked schemas/corpora, `RUNNER_TEMP`, `GITHUB_OUTPUT`, `TAX_EXPERT_CANARY_API_KEY`; curl, jq and coreutils | Checks public routes and authenticated workspace/SDLT/MTD contracts using synthetic inputs; writes temporary responses and the publication-state job output. It sends authenticated calculation POST requests. |
@@ -46,6 +52,7 @@ node --test scripts/release/frontend-contract.test.mjs
 node scripts/release/frontend-contract.mjs check-build
 bash -n scripts/release/smoke-api.sh
 bash -n scripts/release/smoke-frontend.sh
+bash -n scripts/release/deploy-local.sh
 ```
 
 The build check needs an existing `frontend/out` from `npm run build`. Tests use
