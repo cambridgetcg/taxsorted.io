@@ -48,6 +48,12 @@ async function verifyConstraints(db: Database) {
     insert into accounting_sync_runs(source_connection_id,replica_id,dataset,kind,fence,lease_expires_at,started_dirty_generation)
     select source_connection_id,replica_id,dataset,'repair',fence+2,lease_expires_at,started_dirty_generation from accounting_sync_runs where status='completed';
   `, "23505");
+  // Migration 011 billing invariants: non-negative credit balance, valid plan enum,
+  // webhook idempotency primary key, and unique monthly usage bucket.
+  await rejected(db, "update api_workspaces set credit_balance_pence=-1", "23514");
+  await rejected(db, "update api_workspaces set plan='unlimited_magic'", "23514");
+  await rejected(db, "insert into stripe_webhook_events(stripe_event_id,event_type) values ('evt_synthetic_001','checkout.session.completed')", "23505");
+  await rejected(db, "insert into api_usage_monthly(workspace_id,period_ym,mode,scope,billable_calls) values ('00000000-0000-4000-8000-000000000006','2026-12','live','personal-tax:assess',1)", "23505");
 }
 
 async function main(input: Input) {
@@ -108,6 +114,8 @@ async function main(input: Input) {
     const expectedCounts = {
       users: 2, sessions: 1, passkeys: 1, recovery_codes: 1, entities: 2,
       hmrc_connections: 2, submissions: 1, itsa_receipts: 1, api_workspaces: 1, api_keys: 1,
+      api_workspace_members: 1, stripe_webhook_events: 1, api_credit_ledger: 1,
+      api_usage_monthly: 1, api_key_audit_events: 1,
       accounting_authorisations: 1, accounting_source_connections: 1, accounting_provider_token_sets: 1,
       accounting_sync_replicas: 1, accounting_sync_runs: 1, accounting_page_manifests: 1,
       accounting_dataset_checkpoints: 1, accounting_xero_operation_fence: 1,
@@ -134,6 +142,12 @@ async function main(input: Input) {
     const [checkpoint] = await restored`select committed_cursor,committed_dirty_generation::text as generation from accounting_dataset_checkpoints`;
     assert.equal(checkpoint.committed_cursor, "synthetic-cursor"); assert.equal(checkpoint.generation, "9007199254740993");
     checks.syncMetadataAndExactBigintsPreserved = true;
+    const [billingWs] = await restored`select plan,credit_balance_pence::text as balance,monthly_spend_cap_pence::text as cap from api_workspaces`;
+    assert.equal(billingWs.plan, "payg"); assert.equal(billingWs.balance, "2500"); assert.equal(billingWs.cap, "10000");
+    const [ledgerRow] = await restored`select delta_pence::text as delta,balance_after_pence::text as after,kind,stripe_event_id from api_credit_ledger`;
+    assert.equal(ledgerRow.delta, "2500"); assert.equal(ledgerRow.after, "2500");
+    assert.equal(ledgerRow.kind, "stripe_topup"); assert.equal(ledgerRow.stripe_event_id, "evt_synthetic_001");
+    checks.apiBillingSchemaAndLedgerPreserved = true;
     // These adjacent integers collapse to the same JavaScript Number. Prove
     // that the full-table comparison still detects the change, then roll back.
     stage = "verify-exact-large-integer-comparison";

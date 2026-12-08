@@ -1,9 +1,9 @@
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
 import { authenticateApiKey } from "../api-key.js";
 import {
+  developerConsoleUrl,
   professionalAuthenticationResponseHeaders,
   professionalTaskResponseHeaders,
-  professionalToolsAccess,
   professionalToolsOpenApiPath,
   professionalToolsPath,
 } from "../professional-tools-contract.js";
@@ -23,8 +23,9 @@ const AuthenticationError = z.object({
   message: z.string(),
   requestId: z.string().optional(),
   access: z.object({
-    availability: z.literal("credentialed-design-partner"),
-    publicSelfServiceKeyProvisioning: z.literal(false),
+    availability: z.literal("self-service-sandbox-and-paid"),
+    publicSelfServiceKeyProvisioning: z.literal(true),
+    selfServiceConsoleUrl: z.literal(developerConsoleUrl),
     confidentialAccessRequestIntake: z.literal(false),
     browserAccountProvidesWorkspaceKey: z.literal(false),
     workspaceKeyIdentifiesCallingWorkspace: z.literal(true),
@@ -55,6 +56,22 @@ const MtdCapability = z.object({
   requiredScope: z.literal("tax-expert:assess"),
 }).strict();
 
+const PersonalThresholdsCapability = z.object({
+  id: z.literal("personal-tax-thresholds"),
+  authorized: z.boolean(),
+  method: z.literal("POST"),
+  href: z.literal("/v1/uk/personal-tax/thresholds"),
+  requiredScope: z.literal("personal-tax:assess"),
+}).strict();
+
+const VatValidationCapability = z.object({
+  id: z.literal("vat-return-validation"),
+  authorized: z.boolean(),
+  method: z.literal("POST"),
+  href: z.literal("/v1/uk/vat/validate"),
+  requiredScope: z.literal("vat:validate"),
+}).strict();
+
 const ApiWorkspaceResponse = z.object({
   schema: z.literal("taxsorted.api-workspace/1"),
   evaluatedAt: z.iso.datetime(),
@@ -69,7 +86,12 @@ const ApiWorkspaceResponse = z.object({
     createdAt: z.iso.datetime(),
     expiresAt: z.iso.datetime().nullable(),
   }).strict(),
-  capabilities: z.tuple([SdltCapability, MtdCapability]),
+  capabilities: z.tuple([
+    SdltCapability,
+    MtdCapability,
+    PersonalThresholdsCapability,
+    VatValidationCapability,
+  ]),
   boundaries: z.object({
     intendedClient: z.literal("server-to-server"),
     browserCorsAuthorizationHeaderAllowed: z.literal(false),
@@ -190,6 +212,20 @@ export function createApiWorkspaceRoutes(options: ApiWorkspaceRouteOptions = {})
         method: "POST",
         href: "/v1/uk/tax-expert/mtd-income-tax/assessments",
         requiredScope: "tax-expert:assess",
+      },
+      {
+        id: "personal-tax-thresholds",
+        authorized: scopes.includes("personal-tax:assess"),
+        method: "POST",
+        href: "/v1/uk/personal-tax/thresholds",
+        requiredScope: "personal-tax:assess",
+      },
+      {
+        id: "vat-return-validation",
+        authorized: scopes.includes("vat:validate"),
+        method: "POST",
+        href: "/v1/uk/vat/validate",
+        requiredScope: "vat:validate",
       },
     ];
     return c.json({

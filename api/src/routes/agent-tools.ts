@@ -6,15 +6,20 @@ import { z } from "@hono/zod-openapi";
 import { publishedJsonSchema } from "../json-schema.js";
 import {
   apiWorkspacePath,
+  developerConsoleUrl,
   professionalToolsOpenApiPath,
   professionalToolsPath,
 } from "../professional-tools-contract.js";
 import {
   mtdIncomeTaxAssessmentRequestExample,
+  personalTaxThresholdsRequestExample,
   sdltCalculationRequestExample,
+  vatReturnValidateRequestExample,
 } from "../professional-tools-examples.js";
+import { PersonalTaxThresholdsRequestSchema } from "./personal-tax-thresholds.js";
 import { SdltCalculationRequestSchema } from "./sdlt.js";
 import { MtdIncomeTaxAssessmentRequestSchema } from "./tax-expert.js";
+import { VatReturnValidateRequestSchema } from "./vat-validate.js";
 
 export const agentToolsPath = "/v1/agent/tools";
 export const llmsTxtPath = "/llms.txt";
@@ -27,6 +32,8 @@ const humanOrigin = "https://taxsorted.io";
 // tool examples can never silently drift from the runtime validators.
 SdltCalculationRequestSchema.parse(sdltCalculationRequestExample);
 MtdIncomeTaxAssessmentRequestSchema.parse(mtdIncomeTaxAssessmentRequestExample);
+PersonalTaxThresholdsRequestSchema.parse(personalTaxThresholdsRequestExample);
+VatReturnValidateRequestSchema.parse(vatReturnValidateRequestExample);
 
 const emptyObjectJsonSchema = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
@@ -38,6 +45,12 @@ const emptyObjectJsonSchema = {
 const sdltInputJsonSchema = publishedJsonSchema(SdltCalculationRequestSchema);
 const mtdInputJsonSchema = publishedJsonSchema(
   MtdIncomeTaxAssessmentRequestSchema,
+);
+const personalTaxInputJsonSchema = publishedJsonSchema(
+  PersonalTaxThresholdsRequestSchema,
+);
+const vatValidateInputJsonSchema = publishedJsonSchema(
+  VatReturnValidateRequestSchema,
 );
 
 export const BothWorldsJourneySchema = z
@@ -97,6 +110,30 @@ export const bothWorldsJourneys: readonly BothWorldsJourney[] = [
     openApiSlice: professionalToolsOpenApiPath,
     custodyBoundary:
       "Stateless deterministic calculation using a server-to-server workspace key (sdlt:calculate). Stores no client records; complex, unknown or future-dated cases return needs_review.",
+  },
+  {
+    id: "personal-tax-thresholds",
+    title: "2026/27 Adjusted Net Income, Personal Allowance, HICBC & Tax-Free Childcare",
+    humanHref: `${humanOrigin}/uk/personal-tax/`,
+    machineHref: "/v1/uk/personal-tax/thresholds",
+    machineMethod: "POST",
+    mode: "credentialed-stateless-api",
+    sameEngine: true,
+    openApiSlice: professionalToolsOpenApiPath,
+    custodyBoundary:
+      "Same quarter-pence TypeScript engine in browser and API. API uses a self-service server-to-server workspace key (personal-tax:assess), stores no facts and keeps missing inputs in needs-facts.",
+  },
+  {
+    id: "vat-return-validation",
+    title: "9-box UK VAT return validation & exact totals verification",
+    humanHref: `${humanOrigin}/vat/`,
+    machineHref: "/v1/uk/vat/validate",
+    machineMethod: "POST",
+    mode: "credentialed-stateless-api",
+    sameEngine: true,
+    openApiSlice: professionalToolsOpenApiPath,
+    custodyBoundary:
+      "Pure stateless HMRC 9-box money-contract validator using a server-to-server workspace key (vat:validate). Stores no return data and never contacts HMRC.",
   },
   {
     id: "tax-position-passport",
@@ -223,7 +260,8 @@ export const AgentToolDescriptorSchema = z
       mode: z.enum(["none", "bearer-workspace-key"]),
       requiredScope: z.string().nullable(),
       intendedClient: z.enum(["any", "server-to-server"]),
-      publicSelfServiceKeyProvisioning: z.literal(false),
+      publicSelfServiceKeyProvisioning: z.boolean(),
+      selfServiceConsoleUrl: z.string().url().optional(),
     }),
     annotations: ToolAnnotationsSchema,
     boundaries: z.object({
@@ -376,7 +414,8 @@ export function buildAgentToolsCatalog(
         mode: "bearer-workspace-key",
         requiredScope: "sdlt:calculate",
         intendedClient: "server-to-server",
-        publicSelfServiceKeyProvisioning: false,
+        publicSelfServiceKeyProvisioning: true,
+        selfServiceConsoleUrl: developerConsoleUrl,
       },
       annotations: readAnnotations,
       boundaries: {
@@ -418,7 +457,8 @@ export function buildAgentToolsCatalog(
         mode: "bearer-workspace-key",
         requiredScope: "tax-expert:assess",
         intendedClient: "server-to-server",
-        publicSelfServiceKeyProvisioning: false,
+        publicSelfServiceKeyProvisioning: true,
+        selfServiceConsoleUrl: developerConsoleUrl,
       },
       annotations: readAnnotations,
       boundaries: {
@@ -441,6 +481,89 @@ export function buildAgentToolsCatalog(
       ],
     },
     {
+      name: "taxsorted_uk_personal_tax_thresholds",
+      title: "Assess 2026/27 UK personal-tax threshold interactions",
+      description:
+        "Stateless quarter-pence assessment of 2026/27 UK Adjusted Net Income, Personal Allowance taper (£100k–£125,140), High Income Child Benefit Charge (£60k–£80k) and Tax-Free Childcare statutory income test.",
+      category: "tax-computation",
+      stage: "calculated",
+      http: {
+        method: "POST",
+        href: "/v1/uk/personal-tax/thresholds",
+        absoluteUrl: `${origin}/v1/uk/personal-tax/thresholds`,
+        contentType: "application/json",
+        accepts: ["application/json"],
+        maxBodyBytes: 16_384,
+      },
+      auth: {
+        mode: "bearer-workspace-key",
+        requiredScope: "personal-tax:assess",
+        intendedClient: "server-to-server",
+        publicSelfServiceKeyProvisioning: true,
+        selfServiceConsoleUrl: developerConsoleUrl,
+      },
+      annotations: readAnnotations,
+      boundaries: {
+        storesInputFacts: false,
+        usedForTraining: false,
+        changesExternalState: false,
+        directIdentifiersRequested: false,
+        reviewStopsEnforced: true,
+      },
+      humanEquivalent: `${humanOrigin}/uk/personal-tax/`,
+      openApiSlice: professionalToolsOpenApiPath,
+      inputSchema: personalTaxInputJsonSchema as Record<string, unknown>,
+      exampleInput: structuredClone(
+        personalTaxThresholdsRequestExample,
+      ) as Record<string, unknown>,
+      reviewStops: [
+        "Missing totalTaxableIncomePence stays needs-facts and is never coerced to zero.",
+        "Unknown partner income keeps dependent HICBC or Tax-Free Childcare checks in needs-facts.",
+        "Tax-Free Childcare returns fullEligibilityDetermined: false; age, work and immigration rules remain out of scope.",
+      ],
+    },
+    {
+      name: "taxsorted_uk_vat_validate",
+      title: "Validate a 9-box UK VAT return",
+      description:
+        "Pure stateless validation of a 9-box HMRC VAT (MTD) v1.0 return payload in exact integer pence, returning field-level errors and derived Box 3 / Box 5 totals.",
+      category: "tax-computation",
+      stage: "calculated",
+      http: {
+        method: "POST",
+        href: "/v1/uk/vat/validate",
+        absoluteUrl: `${origin}/v1/uk/vat/validate`,
+        contentType: "application/json",
+        accepts: ["application/json"],
+        maxBodyBytes: 16_384,
+      },
+      auth: {
+        mode: "bearer-workspace-key",
+        requiredScope: "vat:validate",
+        intendedClient: "server-to-server",
+        publicSelfServiceKeyProvisioning: true,
+        selfServiceConsoleUrl: developerConsoleUrl,
+      },
+      annotations: readAnnotations,
+      boundaries: {
+        storesInputFacts: false,
+        usedForTraining: false,
+        changesExternalState: false,
+        directIdentifiersRequested: false,
+        reviewStopsEnforced: true,
+      },
+      humanEquivalent: `${humanOrigin}/vat/`,
+      openApiSlice: professionalToolsOpenApiPath,
+      inputSchema: vatValidateInputJsonSchema as Record<string, unknown>,
+      exampleInput: structuredClone(
+        vatReturnValidateRequestExample,
+      ) as Record<string, unknown>,
+      reviewStops: [
+        "Boxes 1–5 with >2 decimal places, negative values or Box 3 / Box 5 arithmetic mismatches return valid: false.",
+        "Never submits to HMRC or validates underlying invoice bookkeeping.",
+      ],
+    },
+    {
       name: "taxsorted_api_workspace_inspect",
       title: "Inspect presented TaxSorted workspace key",
       description:
@@ -458,7 +581,8 @@ export function buildAgentToolsCatalog(
         mode: "bearer-workspace-key",
         requiredScope: null,
         intendedClient: "server-to-server",
-        publicSelfServiceKeyProvisioning: false,
+        publicSelfServiceKeyProvisioning: true,
+        selfServiceConsoleUrl: developerConsoleUrl,
       },
       annotations: readAnnotations,
       boundaries: {
@@ -759,11 +883,13 @@ export const llmsTxtMarkdown = `# TaxSorted
 
 ## Stateless computation tools (server-to-server Bearer workspace key)
 
-- \`POST https://api.taxsorted.io/v1/uk/sdlt/calculations\` (scope: \`sdlt:calculate\`, OpenAPI: https://api.taxsorted.io/openapi/professional-tools-uk.json): Residential SDLT for one dwelling in England or Northern Ireland. Money in integer pence; complex, unknown or future-dated cases return \`needs_review\`.
-- \`POST https://api.taxsorted.io/v1/uk/tax-expert/mtd-income-tax/assessments\` (scope: \`tax-expert:assess\`, OpenAPI: https://api.taxsorted.io/openapi/tax-expert-uk.json): MTD for Income Tax readiness classification with \`WhyGraph\` and dated sources. Overdue source ledgers stop cleanly with \`source_review_required\`.
+- \`POST https://api.taxsorted.io/v1/uk/sdlt/calculations\` (scope: \`sdlt:calculate\`, 2p PAYG, OpenAPI: https://api.taxsorted.io/openapi/professional-tools-uk.json): Residential SDLT for one dwelling in England or Northern Ireland. Money in integer pence; complex, unknown or future-dated cases return \`needs_review\`.
+- \`POST https://api.taxsorted.io/v1/uk/tax-expert/mtd-income-tax/assessments\` (scope: \`tax-expert:assess\`, 5p PAYG, OpenAPI: https://api.taxsorted.io/openapi/tax-expert-uk.json): MTD for Income Tax readiness classification with \`WhyGraph\` and dated sources. Overdue source ledgers stop cleanly with \`source_review_required\` (never billed).
+- \`POST https://api.taxsorted.io/v1/uk/personal-tax/thresholds\` (scope: \`personal-tax:assess\`, 5p PAYG, OpenAPI: https://api.taxsorted.io/openapi/professional-tools-uk.json): 2026/27 quarter-pence Adjusted Net Income, Personal Allowance taper (£100k–£125,140), High Income Child Benefit Charge (£60k–£80k) and Tax-Free Childcare statutory income test.
+- \`POST https://api.taxsorted.io/v1/uk/vat/validate\` (scope: \`vat:validate\`, 2p PAYG, OpenAPI: https://api.taxsorted.io/openapi/professional-tools-uk.json): Pure 9-box HMRC VAT (MTD) v1.0 wire-contract validation and exact integer-pence Box 3 / Box 5 totals verification.
 - \`GET https://api.taxsorted.io/v1/api-workspace\` (no task scope): Inspect only the presented key's mode, scopes and expiry. Rejects query strings and request bodies with 400.
 
-Access boundary: operator-issued keys for existing design partners; no public self-service key provisioning, no browser Bearer CORS, no storage of request facts or results, and \`usedForTraining: false\`.
+Access & pricing: self-service workspace keys at https://taxsorted.io/developers (passkey sign-in required; free sandbox includes 50 live + 250 test calls/month with no card required; optional PAYG GBP credits from £10 at 2p–5p/call, Builder £49/month, Scale £199/month via Stripe when enabled). \`4xx\`/\`5xx\`, \`test\`-mode keys and \`source_review_required\` stops are never billed. No browser Bearer CORS, no storage of request facts or results, and \`usedForTraining: false\`.
 
 ## Browser-local & HMRC sandbox tools (not workspace-key APIs)
 

@@ -140,11 +140,13 @@ export default function PhilosophyPage() {
         </ul>
         <p>
           And one discipline across all of it: we never weaponise the gap. No fear, no
-          penalty-as-marketing, no complexity theatre to sell the cure. TaxSorted is a
-          free commons: no paid tier, donation ramp, contingent refund fee or provider
-          commission steers what a person sees. Any future funding needs a fresh written
-          boundary review — selling someone their own foundation back is the exact capture
-          this page exists to end.
+          penalty-as-marketing, no complexity theatre to sell the cure. For people,
+          TaxSorted is a free commons: no consumer paid tier, donation ramp, contingent
+          refund fee or provider commission steers what a person sees. Separately bounded
+          commercial B2B and machine/agent API funding may sustain the infrastructure
+          under a written boundary review (planned; not yet live) without ever gating
+          public law or a person&apos;s own record — selling someone their own foundation
+          back is the exact capture this page exists to end.
         </p>
       </div>
 

@@ -90,6 +90,9 @@ jobs:
 
       - run: npm run validate:learn
 
+      - name: Check source freshness and enforce tracked-ledger registry
+        run: npm run check:source-freshness
+
       - run: npm audit --omit=dev --audit-level=high
 
       - name: Build frontend with explicit UK professional-opportunity gates

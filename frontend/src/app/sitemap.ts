@@ -24,6 +24,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ["/passport/", 1],
     ["/about/", 0.6],
     ["/agents/", 0.8],
+    ["/developers/", 0.9],
     ["/trust/", 0.8],
     ["/philosophy/", 0.8],
     ["/tools/", 0.9],

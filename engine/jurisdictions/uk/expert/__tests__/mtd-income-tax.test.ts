@@ -19,7 +19,7 @@ import {
   type MtdWhyGraphNative,
 } from "../mtd-why-graph";
 
-const EVALUATED_ON = "2026-10-10";
+const EVALUATED_ON = "2026-12-08";
 
 function request(): MtdIncomeTaxExpertRequest {
   return {
@@ -859,7 +859,7 @@ describe("MTD Income Tax expert", () => {
     expect(result.answer?.phases[1].assessment).toBe("forecast-above-threshold");
   });
 
-  it("uses the October source admission for a current assessment and a historical asOfDate", () => {
+  it("uses the December source admission for a current assessment and a historical asOfDate", () => {
     const current = request();
     current.asOfDate = EVALUATED_ON;
     for (const input of [current, request()]) {
@@ -868,13 +868,25 @@ describe("MTD Income Tax expert", () => {
       expect(result.answer?.decision).toBe("in_scope");
       expect(result.applicability).toMatchObject({
         effectiveDate: input.asOfDate,
-        evaluatedOn: "2026-10-10",
-        knowledgeAsOf: "2026-10-10",
+        evaluatedOn: "2026-12-08",
+        knowledgeAsOf: "2026-12-08",
       });
-      expect(result.evidence.sources.every((source) => source.retrievedOn === "2026-10-10")).toBe(true);
-      expect(result.evidence.sources.every((source) => source.reviewDueOn === "2026-11-12")).toBe(true);
+      expect(result.evidence.sources.every((source) => source.retrievedOn === "2026-12-08")).toBe(true);
+      expect(result.evidence.sources.every((source) => source.reviewDueOn === "2027-01-12")).toBe(true);
+      expect(result.evidence.sources.find((source) => source.id === "hmrc-mtd-before-you-start"))
+        .toMatchObject({
+          url: "https://www.gov.uk/guidance/use-making-tax-digital-for-income-tax/using-making-tax-digital-for-income-tax-for-the-first-time",
+          updatedOn: "2026-10-16",
+          versionAsAt: "2026-10-16",
+        });
       expect(result.evidence.sources.find((source) => source.id === "hmrc-mtd-qualifying-income"))
         .toMatchObject({ updatedOn: "2026-09-11" });
+      expect(result.evidence.sources.find((source) => source.id === "hmrc-mtd-exemptions"))
+        .toMatchObject({ updatedOn: "2026-11-12", versionAsAt: "2026-11-12" });
+      expect(result.evidence.sources.find((source) => source.id === "hmrc-mtd-quarterly-updates"))
+        .toMatchObject({ updatedOn: "2026-10-16", versionAsAt: "2026-10-16" });
+      expect(result.evidence.sources.find((source) => source.id === "hmrc-mtd-penalties"))
+        .toMatchObject({ updatedOn: "2026-11-19", versionAsAt: "2026-11-19" });
       expect(result.evidence.sources.find((source) => source.id === "hmrc-self-assessment-filing-framework"))
         .toMatchObject({ updatedOn: "2025-11-07", versionAsAt: "2025-11-07" });
       expect(result.evidence.sources.find((source) => source.id === "hmrc-self-assessment-deadlines")?.updatedOn)
@@ -884,8 +896,8 @@ describe("MTD Income Tax expert", () => {
 
   it("keeps the evidence usable on its review due date", () => {
     const input = request();
-    input.asOfDate = "2026-11-12";
-    const result = assess(input, "2026-11-12");
+    input.asOfDate = "2027-01-12";
+    const result = assess(input, "2027-01-12");
     expect(result.status).toBe("determined");
     expect(result.answer?.decision).toBe("in_scope");
   });
@@ -893,7 +905,7 @@ describe("MTD Income Tax expert", () => {
   it("checks source freshness the day after review is due, not caller asOfDate", () => {
     const input = request();
     input.asOfDate = "2026-07-01";
-    const result = assess(input, "2026-11-13");
+    const result = assess(input, "2027-01-13");
     expect(result.status).toBe("needs_professional_review");
     expect(result.answer?.decision).toBe("source_review_required");
     expect(result.answer?.obligations).toEqual([]);

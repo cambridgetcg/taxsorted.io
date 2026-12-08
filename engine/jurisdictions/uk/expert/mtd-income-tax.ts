@@ -155,10 +155,10 @@ export interface MtdIncomeTaxDecision {
   boundaries: string[];
 }
 
-// Claim-by-claim review: research/uk/tax-expert/source-review-2026-10-10.md.
+// Claim-by-claim review: research/uk/tax-expert/source-review-2026-12-08.md.
 // These are evidence-admission dates, separate from the classifier version below.
-const retrievedOn = "2026-10-10";
-const reviewDueOn = "2026-11-12";
+const retrievedOn = "2026-12-08";
+const reviewDueOn = "2027-01-12";
 
 export const MTD_INCOME_TAX_SOURCES: readonly TaxSource[] = [
   {
@@ -189,15 +189,15 @@ export const MTD_INCOME_TAX_SOURCES: readonly TaxSource[] = [
   },
   {
     id: "hmrc-mtd-before-you-start",
-    title: "Use Making Tax Digital for Income Tax — before you use this guide",
+    title: "Use Making Tax Digital for Income Tax — using Making Tax Digital for Income Tax for the first time",
     publisher: "HM Revenue & Customs",
-    url: "https://www.gov.uk/guidance/use-making-tax-digital-for-income-tax/before-you-use-this-guide",
+    url: "https://www.gov.uk/guidance/use-making-tax-digital-for-income-tax/using-making-tax-digital-for-income-tax-for-the-first-time",
     kind: "hmrc-guidance",
     legalForce: "official-explanation",
     status: "in-force",
     territorialExtent: ["United Kingdom"],
-    updatedOn: "2026-04-02",
-    versionAsAt: "2026-04-02",
+    updatedOn: "2026-10-16",
+    versionAsAt: "2026-10-16",
     retrievedOn,
     reviewDueOn,
     supports: ["Who needs to use MTD Income Tax, first-year tasks and deadlines."],
@@ -231,12 +231,15 @@ export const MTD_INCOME_TAX_SOURCES: readonly TaxSource[] = [
     legalForce: "official-explanation",
     status: "in-force",
     territorialExtent: ["United Kingdom"],
-    updatedOn: "2026-05-28",
-    versionAsAt: "2026-05-28",
+    updatedOn: "2026-11-12",
+    versionAsAt: "2026-11-12",
     retrievedOn,
     reviewDueOn,
     supports: ["Automatic exemptions tied to return evidence and HMRC-decided applications, including expected future-return indicators."],
-    doesNotProve: ["That HMRC will approve an application or that a caller classified a return page correctly."],
+    doesNotProve: [
+      "That HMRC will approve an application or that a caller classified a return page correctly.",
+      "Whether a 2024/25 SA104 partner averaging-relief claim applies: HMRC moved that claim into automatic temporary exemptions on 12 November 2026, while this path's returnIndicators enum currently encodes sa103-averaging-relief only.",
+    ],
   },
   {
     id: "hmrc-mtd-quarterly-updates",
@@ -247,14 +250,14 @@ export const MTD_INCOME_TAX_SOURCES: readonly TaxSource[] = [
     legalForce: "official-explanation",
     status: "in-force",
     territorialExtent: ["United Kingdom"],
-    updatedOn: "2026-05-19",
-    versionAsAt: "2026-05-19",
+    updatedOn: "2026-10-16",
+    versionAsAt: "2026-10-16",
     retrievedOn,
     reviewDueOn,
     supports: ["Cumulative standard and calendar update periods and common deadlines."],
     doesNotProve: [
       "Which newly started or separately ceased source needs an update without source-level history.",
-      "Which update period each source uses: the page has calendar update periods selected for each source of income, while this path takes one choice for all sources.",
+      "Whether a caller has already sent a first quarterly update (after which HMRC says update periods cannot be changed for the rest of the tax year) or holds mixed update periods across sources.",
     ],
   },
   {
@@ -307,12 +310,12 @@ export const MTD_INCOME_TAX_SOURCES: readonly TaxSource[] = [
     legalForce: "official-explanation",
     status: "in-force",
     territorialExtent: ["United Kingdom"],
-    updatedOn: "2026-03-30",
-    versionAsAt: "2026-03-30",
+    updatedOn: "2026-11-19",
+    versionAsAt: "2026-11-19",
     retrievedOn,
     reviewDueOn,
-    supports: ["No quarterly-update penalty points in 2026/27, while required updates must still be sent before the return."],
-    doesNotProve: ["That a late return, payment or later tax year carries no penalty."],
+    supports: ["No quarterly-update penalty points in 2026/27 (or in 2027/28 for taxpayers first mandated from 6 April 2027), while required updates must still be sent before the return."],
+    doesNotProve: ["That a late return, payment or subsequent non-first-year quarterly update carries no penalty."],
   },
   {
     id: "hmrc-self-assessment-filing-framework",
@@ -812,7 +815,7 @@ function nextActionsFor(work: DecisionWork, input: MtdIncomeTaxExpertRequest): T
     actions.push({
       id: "get-ready",
       label: "Follow HMRC's sole trader and landlord MTD Income Tax steps",
-      href: "https://www.gov.uk/guidance/use-making-tax-digital-for-income-tax/before-you-use-this-guide",
+      href: "https://www.gov.uk/guidance/use-making-tax-digital-for-income-tax/using-making-tax-digital-for-income-tax-for-the-first-time",
       responsibleParty: "caller",
     });
   }
@@ -859,7 +862,7 @@ function nextActionsFor(work: DecisionWork, input: MtdIncomeTaxExpertRequest): T
     actions.push({
       id: "monitor-later-phases",
       label: "Keep the later £30,000 and £20,000 phases visible",
-      href: "https://www.gov.uk/guidance/use-making-tax-digital-for-income-tax/before-you-use-this-guide",
+      href: "https://www.gov.uk/guidance/use-making-tax-digital-for-income-tax/using-making-tax-digital-for-income-tax-for-the-first-time",
       responsibleParty: "caller",
     });
   }
@@ -1191,7 +1194,8 @@ export function assessMtdIncomeTax(
         "UK-resident totals include foreign property; non-UK-resident cases use only amounts admitted to the UK-return scope. HMRC's residence guidance is written for the 2024 to 2025 tax year; the later rows reuse it without separate support.",
         "A missing HMRC letter or an unsubmitted required return does not remove the obligation.",
         "Exact per-source workload needs each source's start, prior-return and cessation history; this path does not guess a submission count.",
-        "One standard-or-calendar update-period choice is applied to every source; HMRC's guidance has calendar update periods selected for each source of income, and a mix across sources is not modelled.",
+        "One standard-or-calendar update-period choice is applied to every source; HMRC says calendar update periods must be selected before sending the first quarterly update and cannot be changed mid-year, and mixed choices across sources are not modelled.",
+        "HMRC updated its exemptions guidance on 12 November 2026 to make 2024/25 SA104 partner averaging-relief claims automatically exempt until April 2027; this path's returnIndicators input currently models sa103-averaging-relief only, so check HMRC guidance directly if SA104 averaging relief applies.",
         "Later phase rows compare each year's figures with that year's threshold only; they do not decide whether digital obligations that already apply continue or stop.",
         "The final entry-activity cessation date does not prove that earlier activity-level cessation notices were completed.",
         "TaxSorted does not approve exemptions, sign anyone up or calculate the final Income Tax bill.",

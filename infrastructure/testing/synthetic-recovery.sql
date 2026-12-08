@@ -18,9 +18,20 @@ insert into submissions(entity_id,period_key,hmrc_env,payload,receipt,correlatio
 ('00000000-0000-4000-8000-000000000004','synthetic-period','sandbox','{"synthetic":true,"amountPence":12345}','{"synthetic":true,"accepted":true}','synthetic-correlation');
 insert into itsa_receipts(entity_id,tax_year,quarter_index,period_end,business_id,type_of_business,superseded_count,payload_summary) values
 ('00000000-0000-4000-8000-000000000004','2026-27',1,'2026-07-05','synthetic-business','self-employment',2,'{"synthetic":true,"turnoverPence":67890}');
-insert into api_workspaces(id,name) values ('00000000-0000-4000-8000-000000000006','Synthetic workspace');
-insert into api_keys(workspace_id,name,mode,key_hash,key_prefix,scopes) values
-('00000000-0000-4000-8000-000000000006','Synthetic non-key','test',repeat('b',64),'synthetic',array['synthetic:read']);
+insert into api_workspaces(id,name,plan,billing_email,stripe_customer_id,credit_balance_pence,allow_credit_fallback,monthly_spend_cap_pence) values
+('00000000-0000-4000-8000-000000000006','Synthetic workspace','payg','synthetic-billing@example.invalid','cus_synthetic_001',2500,true,10000);
+insert into api_workspace_members(workspace_id,user_id,role) values
+('00000000-0000-4000-8000-000000000006','00000000-0000-4000-8000-000000000001','owner');
+insert into api_keys(id,workspace_id,name,mode,key_hash,key_prefix,scopes) values
+('00000000-0000-4000-8000-000000000014','00000000-0000-4000-8000-000000000006','Synthetic non-key','test',repeat('b',64),'synthetic',array['synthetic:read']);
+insert into stripe_webhook_events(stripe_event_id,event_type,workspace_id) values
+('evt_synthetic_001','checkout.session.completed','00000000-0000-4000-8000-000000000006');
+insert into api_credit_ledger(workspace_id,delta_pence,balance_after_pence,kind,stripe_event_id) values
+('00000000-0000-4000-8000-000000000006',2500,2500,'stripe_topup','evt_synthetic_001');
+insert into api_usage_monthly(workspace_id,period_ym,mode,scope,billable_calls,non_billable_calls) values
+('00000000-0000-4000-8000-000000000006','2026-12','live','personal-tax:assess',3,1);
+insert into api_key_audit_events(workspace_id,key_id,actor_kind,actor_ref,event_type,metadata) values
+('00000000-0000-4000-8000-000000000006','00000000-0000-4000-8000-000000000014','passkey_user','00000000-0000-4000-8000-000000000001','key_issued','{"synthetic":true}'::jsonb);
 insert into accounting_authorisations(id,user_id,provider,provider_environment,provider_subject_id,status,granted_scopes) values
 ('00000000-0000-4000-8000-000000000007','00000000-0000-4000-8000-000000000001','quickbooks','sandbox','synthetic-subject','active',array['synthetic:read']);
 insert into accounting_provider_token_sets(authorisation_id,provider,provider_environment,access_token_ciphertext,refresh_token_ciphertext,key_version,access_expires_at,refresh_expires_at,token_generation) values

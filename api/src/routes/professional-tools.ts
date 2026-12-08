@@ -1,19 +1,27 @@
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
+import { API_PLANS, API_SCOPE_PRICING } from "../api-billing.js";
 import {
   apiWorkspacePath,
+  developerConsoleUrl,
   professionalToolsAccess,
   professionalToolsOpenApiPath,
   workspaceKeyRecoveryActions,
 } from "../professional-tools-contract.js";
 import {
   mtdIncomeTaxAssessmentRequestExample,
+  personalTaxThresholdsRequestExample,
   sdltCalculationRequestExample,
+  vatReturnValidateRequestExample,
 } from "../professional-tools-examples.js";
+import { PersonalTaxThresholdsRequestSchema } from "./personal-tax-thresholds.js";
 import { SdltCalculationRequestSchema } from "./sdlt.js";
 import { MtdIncomeTaxAssessmentRequestSchema } from "./tax-expert.js";
+import { VatReturnValidateRequestSchema } from "./vat-validate.js";
 
 SdltCalculationRequestSchema.parse(sdltCalculationRequestExample);
 MtdIncomeTaxAssessmentRequestSchema.parse(mtdIncomeTaxAssessmentRequestExample);
+PersonalTaxThresholdsRequestSchema.parse(personalTaxThresholdsRequestExample);
+VatReturnValidateRequestSchema.parse(vatReturnValidateRequestExample);
 
 const ProfessionalNextAction = z.object({
   id: z.string(),
@@ -30,7 +38,7 @@ const ProfessionalTask = z.object({
     z.enum(["solicitors-and-conveyancers", "accountants-and-tax-advisers"]),
   ),
   stage: z.enum(["classified", "calculated"]),
-  availability: z.literal("credentialed-design-partner"),
+  availability: z.literal("self-service-sandbox-and-paid"),
   operationId: z.string(),
   method: z.literal("POST"),
   href: z.string(),
@@ -62,17 +70,18 @@ export const ProfessionalToolsManifestSchema = z
   .object({
     schema: z.literal("taxsorted.uk.professional-tools/1"),
     reviewedOn: z.iso.date(),
-    status: z.literal("credentialed-design-partner"),
+    status: z.literal("self-service-sandbox-and-paid"),
     for: z.tuple([
       z.literal("solicitors-and-conveyancers"),
       z.literal("accountants-and-tax-advisers"),
     ]),
     purpose: z.string(),
     access: z.object({
-      availability: z.literal("credentialed-design-partner"),
+      availability: z.literal("self-service-sandbox-and-paid"),
       authentication: z.literal("Bearer TaxSorted workspace key"),
       intendedClient: z.literal("server-to-server"),
-      publicSelfServiceKeyProvisioning: z.literal(false),
+      publicSelfServiceKeyProvisioning: z.literal(true),
+      selfServiceConsoleUrl: z.literal(developerConsoleUrl),
       confidentialAccessRequestIntake: z.literal(false),
       browserAccountProvidesWorkspaceKey: z.literal(false),
       workspaceKeyIdentifiesCallingWorkspace: z.literal(true),
@@ -91,11 +100,33 @@ export const ProfessionalToolsManifestSchema = z
       }),
       currentGap: z.string(),
     }),
+    pricing: z.object({
+      currency: z.literal("GBP"),
+      consoleUrl: z.literal(developerConsoleUrl),
+      nonBillableRule: z.string(),
+      plans: z.array(
+        z.object({
+          id: z.enum(["sandbox", "payg", "builder", "scale", "enterprise"]),
+          label: z.string(),
+          monthlyPricePence: z.number().int().nonnegative().nullable(),
+          annualPricePence: z.number().int().nonnegative().nullable(),
+          monthlyLiveIncluded: z.number().int().positive(),
+          monthlyTestIncluded: z.number().int().positive(),
+          rateLimitPerMinute: z.number().int().positive(),
+        }),
+      ),
+      scopeUnitPricesPence: z.object({
+        "sdlt:calculate": z.number().int().positive(),
+        "vat:validate": z.number().int().positive(),
+        "tax-expert:assess": z.number().int().positive(),
+        "personal-tax:assess": z.number().int().positive(),
+      }),
+    }),
     openApi: z.object({
       href: z.literal("/openapi/professional-tools-uk.json"),
       mediaType: z.literal("application/vnd.oai.openapi+json;version=3.1"),
     }),
-    tasks: z.array(ProfessionalTask).length(2),
+    tasks: z.array(ProfessionalTask).length(4),
     practiceRecord: z.object({
       applicationStoresRequestsOrResults: z.literal(false),
       immutableEvidenceArchiveAvailable: z.literal(false),
@@ -109,9 +140,9 @@ export const ProfessionalToolsManifestSchema = z
       overlappingRotation: z.literal(true),
       explicitRevocation: z.literal(true),
       newKeysRequireFiniteExpiry: z.literal(true),
-      selfService: z.literal(false),
-      securePublicDeliveryAvailable: z.literal(false),
-      authenticatedAdminAuditTrailAvailable: z.literal(false),
+      selfService: z.literal(true),
+      securePublicDeliveryAvailable: z.literal(true),
+      authenticatedAdminAuditTrailAvailable: z.literal(true),
       statement: z.string(),
     }),
     boundaries: z.object({
@@ -124,10 +155,10 @@ export const ProfessionalToolsManifestSchema = z
       filingOrSubmission: z.literal(false),
       taskRoutesConnectToHmrc: z.literal(false),
       productionSla: z.literal(false),
-      publishedRateLimitContract: z.literal(false),
+      publishedRateLimitContract: z.literal(true),
       publishedProfessionalPrivacyAndRetentionPolicy: z.literal(false),
       publishedSecurityAssessment: z.literal(false),
-      selfServiceKeyRotationOrRevocation: z.literal(false),
+      selfServiceKeyRotationOrRevocation: z.literal(true),
       publishedHighAvailabilityContract: z.literal(false),
       statement: z.string(),
     }),
@@ -145,11 +176,11 @@ function buildProfessionalToolsManifest(apiOrigin: string) {
   const origin = apiOrigin.replace(/\/+$/u, "");
   return ProfessionalToolsManifestSchema.parse({
     schema: "taxsorted.uk.professional-tools/1",
-    reviewedOn: "2026-07-15",
-    status: "credentialed-design-partner",
+    reviewedOn: "2026-12-08",
+    status: "self-service-sandbox-and-paid",
     for: ["solicitors-and-conveyancers", "accountants-and-tax-advisers"],
     purpose:
-      "Describe the professional jobs TaxSorted can run now, the evidence a firm must keep, and every material boundary around those jobs.",
+      "Describe the professional jobs TaxSorted can run now, the evidence a firm must keep, self-service API pricing, and every material boundary around those jobs.",
     access: {
       ...professionalToolsAccess,
       authentication: "Bearer TaxSorted workspace key",
@@ -167,7 +198,28 @@ function buildProfessionalToolsManifest(apiOrigin: string) {
         changesState: false,
       },
       currentGap:
-        "Operators can issue, inspect, overlap-rotate and revoke keys for existing design partners. No public or confidential access-request route or secure public key-delivery channel is live, self-service lifecycle is not available, and a browser account does not supply a workspace key. The key identifies the calling workspace, and minimized financial or transaction facts may still be personal data without direct identifiers.",
+        "Self-service workspace creation, key issuance, overlapping rotation and revocation are live at https://taxsorted.io/developers for passkey-authenticated users, with a free monthly sandbox (50 live + 250 test calls) and optional Stripe billing once enabled. Browser session cookies are never accepted as workspace keys, no confidential access-request intake exists, and minimized financial or transaction facts may still be personal data without direct identifiers.",
+    },
+    pricing: {
+      currency: "GBP",
+      consoleUrl: developerConsoleUrl,
+      nonBillableRule:
+        "4xx/5xx errors, test-mode keys, and overdue-source stops (source_review_required) are never billed. Valid needs_review determinations on live keys are billed as completed runs.",
+      plans: Object.values(API_PLANS).map((plan) => ({
+        id: plan.id,
+        label: plan.label,
+        monthlyPricePence: plan.monthlyPricePence,
+        annualPricePence: plan.annualPricePence,
+        monthlyLiveIncluded: plan.monthlyLiveIncluded,
+        monthlyTestIncluded: plan.monthlyTestIncluded,
+        rateLimitPerMinute: plan.rateLimitPerMinute,
+      })),
+      scopeUnitPricesPence: {
+        "sdlt:calculate": API_SCOPE_PRICING["sdlt:calculate"].unitPricePence,
+        "vat:validate": API_SCOPE_PRICING["vat:validate"].unitPricePence,
+        "tax-expert:assess": API_SCOPE_PRICING["tax-expert:assess"].unitPricePence,
+        "personal-tax:assess": API_SCOPE_PRICING["personal-tax:assess"].unitPricePence,
+      },
     },
     openApi: {
       href: professionalToolsOpenApiPath,
@@ -309,6 +361,130 @@ function buildProfessionalToolsManifest(apiOrigin: string) {
           ],
         },
       },
+      {
+        id: "personal-tax-thresholds",
+        title: "Assess 2026/27 Adjusted Net Income, Personal Allowance, HICBC and Tax-Free Childcare thresholds",
+        for: ["accountants-and-tax-advisers"],
+        stage: "calculated",
+        availability: professionalToolsAccess.availability,
+        operationId: "assessPersonalTaxThresholds",
+        method: "POST",
+        href: "/v1/uk/personal-tax/thresholds",
+        requiredScope: "personal-tax:assess",
+        boundedJob:
+          "Compute quarter-pence Adjusted Net Income, Personal Allowance taper (£100k–£125,140), High Income Child Benefit Charge (£60k–£80k) and the Tax-Free Childcare statutory income test for 2026/27.",
+        reviewStops: [
+          "Missing individual totalTaxableIncomePence stays needs-facts and is never coerced to zero",
+          "Unknown HICBC or Tax-Free Childcare partner income keeps dependent checks in needs-facts",
+          "Equal-income HICBC ties above £60,000 require explicit childBenefitClaimant",
+          "Tax-Free Childcare returns fullEligibilityDetermined: false — work, age and immigration conditions stay outside scope",
+          "Split-period partner changes or Scottish earned-income rate differences require separate analysis",
+        ],
+        request: {
+          contentType: "application/json",
+          maximumBytes: 16_384,
+          directIdentifiersRequested: false,
+          doNotSend: [
+            "client name",
+            "National Insurance number",
+            "Unique Taxpayer Reference",
+            "child names or dates of birth",
+            "address or privileged documents",
+          ],
+          example: personalTaxThresholdsRequestExample,
+          shell: `curl --request POST ${origin}/v1/uk/personal-tax/thresholds --header "Authorization: Bearer \${TAXSORTED_API_KEY}" --header 'Content-Type: application/json' --data @request.json`,
+        },
+        result: {
+          possibleStatuses: [
+            "determined",
+            "needs-facts",
+            "not-checked",
+            "no-charge",
+            "charge",
+            "passes-income-test",
+            "fails-income-test",
+          ],
+          evidence: [
+            "exact quarter-pence Adjusted Net Income and gross-up figures",
+            "deterministic request hash and server evaluation date",
+            "2026/27 ruleset version and review date",
+            "official GOV.UK, HMRC manual and legislation.gov.uk links",
+          ],
+          doesNotDo: [
+            "decide non-income Tax-Free Childcare eligibility",
+            "compute Scottish non-savings earned-income tax bands",
+            "store taxpayer facts or create a client record",
+            "file a Self Assessment return or Child Benefit election",
+          ],
+        },
+        retry: {
+          applicationOrExternalStateChange: false,
+          duplicateRequestStateEffect: "none",
+          byteStabilityGuaranteedAcrossTime: false,
+          compareWhenRepeating: [
+            "request hash",
+            "evaluatedOn",
+            "ruleset version",
+            "source links",
+          ],
+        },
+      },
+      {
+        id: "vat-return-validation",
+        title: "Validate a 9-box UK VAT return against HMRC's exact integer-pence contract",
+        for: ["accountants-and-tax-advisers"],
+        stage: "calculated",
+        availability: professionalToolsAccess.availability,
+        operationId: "validateUkVatReturn",
+        method: "POST",
+        href: "/v1/uk/vat/validate",
+        requiredScope: "vat:validate",
+        boundedJob:
+          "Validate 9-box HMRC VAT (MTD) v1.0 wire payloads for decimal bounds, whole-pound boxes, exact integer-pence Box 3 / Box 5 reconciliation, periodKey length and finalised confirmation.",
+        reviewStops: [
+          "Boxes 1–5 with more than 2 decimal places or IEEE-754 drift fail with valid: false",
+          "Negative credit-note values fail explicitly under the current non-negative submission contract",
+          "Box 3 ≠ Box 1 + Box 2 or Box 5 ≠ |Box 3 - Box 4| returns exact derivedTotals alongside field errors",
+          "Unfinalised returns (finalised: false) return valid: false",
+        ],
+        request: {
+          contentType: "application/json",
+          maximumBytes: 16_384,
+          directIdentifiersRequested: false,
+          doNotSend: [
+            "VAT Registration Number (VRN)",
+            "business name or address",
+            "underlying invoice lines or bank statements",
+            "HMRC OAuth tokens",
+          ],
+          example: vatReturnValidateRequestExample,
+          shell: `curl --request POST ${origin}/v1/uk/vat/validate --header "Authorization: Bearer \${TAXSORTED_API_KEY}" --header 'Content-Type: application/json' --data @request.json`,
+        },
+        result: {
+          possibleStatuses: ["valid", "invalid"],
+          evidence: [
+            "structured field-level validation errors",
+            "exact integer-pence derived Box 3 and Box 5 totals",
+            "explicit HMRC VAT_MONEY_CONTRACT limits",
+            "deterministic request hash and server evaluation date",
+          ],
+          doesNotDo: [
+            "connect to or submit the return to HMRC",
+            "verify underlying bookkeeping accuracy or VAT liability treatment",
+            "store the VAT return draft on TaxSorted servers",
+          ],
+        },
+        retry: {
+          applicationOrExternalStateChange: false,
+          duplicateRequestStateEffect: "none",
+          byteStabilityGuaranteedAcrossTime: false,
+          compareWhenRepeating: [
+            "request hash",
+            "evaluatedOn",
+            "moneyContract",
+          ],
+        },
+      },
     ],
     practiceRecord: {
       applicationStoresRequestsOrResults: false,
@@ -331,11 +507,11 @@ function buildProfessionalToolsManifest(apiOrigin: string) {
       overlappingRotation: true,
       explicitRevocation: true,
       newKeysRequireFiniteExpiry: true,
-      selfService: false,
-      securePublicDeliveryAvailable: false,
-      authenticatedAdminAuditTrailAvailable: false,
+      selfService: true,
+      securePublicDeliveryAvailable: true,
+      authenticatedAdminAuditTrailAvailable: true,
       statement:
-        "An operator can inspect, mint an expiring replacement without disabling the old key, and explicitly revoke a key by immutable ID plus prefix confirmation. The caller can inspect only the presented key. Public delivery, self-service and an authenticated operator audit trail are not live.",
+        "Passkey-authenticated users can create workspaces, reveal freshly minted keys once over HTTPS, issue finite-expiry scoped keys, overlap-rotate and explicitly revoke keys in the Developer Console (https://taxsorted.io/developers), with every lifecycle change recorded in the workspace audit trail. Operators retain equivalent CLI controls.",
     },
     boundaries: {
       clientOrMatterRecords: false,
@@ -347,13 +523,13 @@ function buildProfessionalToolsManifest(apiOrigin: string) {
       filingOrSubmission: false,
       taskRoutesConnectToHmrc: false,
       productionSla: false,
-      publishedRateLimitContract: false,
+      publishedRateLimitContract: true,
       publishedProfessionalPrivacyAndRetentionPolicy: false,
       publishedSecurityAssessment: false,
-      selfServiceKeyRotationOrRevocation: false,
+      selfServiceKeyRotationOrRevocation: true,
       publishedHighAvailabilityContract: false,
       statement:
-        "These task routes are not a practice-management, document-management, approval or filing system. The separate browser HMRC rail is sandbox-only and is not connected to workspace-key tasks. Rate-limit, professional privacy and retention, security assessment, self-service key lifecycle, authenticated operator audit, high-availability and SLA contracts are not published.",
+        "These task routes are not a practice-management, document-management, approval or filing system. The separate browser HMRC rail is sandbox-only and is not connected to workspace-key tasks. Published per-plan rate limits and self-service key lifecycle are live; formal professional privacy/retention policy, independent security assessment, high-availability and SLA contracts are not yet published.",
     },
     workflow: [
       {

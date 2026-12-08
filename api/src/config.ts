@@ -183,6 +183,17 @@ const professionalOpportunitiesStoppedIds = [
   ),
 ];
 const apiOrigin = env.API_ORIGIN || "https://api.taxsorted.io";
+const developerStripeEmergencyStopValue =
+  env.DEVELOPER_BILLING_STRIPE_EMERGENCY_STOP ?? "";
+const developerStripeEmergencyStop =
+  developerStripeEmergencyStopValue !== "" &&
+  developerStripeEmergencyStopValue !== "false";
+const developerStripeSecretKey = env.STRIPE_SECRET_KEY || "";
+const developerStripeWebhookSecret = env.STRIPE_WEBHOOK_SECRET || "";
+const developerStripeEnabled =
+  !developerStripeEmergencyStop &&
+  env.DEVELOPER_BILLING_STRIPE_ENABLED === "true" &&
+  Boolean(developerStripeSecretKey && developerStripeWebhookSecret);
 
 export const config = {
   port: Number(env.PORT || 8787),
@@ -317,6 +328,26 @@ export const config = {
     emergencyStop: professionalOpportunitiesEmergencyStop,
     publicDataEnabled: professionalOpportunitiesPublicDataEnabled,
     stoppedOpportunityIds: professionalOpportunitiesStoppedIds,
+  },
+  // Developer & Agent API self-service sandbox keys and fail-closed Stripe
+  // checkout/webhook configuration (Mindicraft Limited, G3-A addendum).
+  developerBilling: {
+    selfServiceKeysEnabled: env.DEVELOPER_SELF_SERVICE_KEYS_ENABLED !== "false",
+    stripe: {
+      enabled: developerStripeEnabled,
+      emergencyStop: developerStripeEmergencyStop,
+      secretKey: developerStripeSecretKey,
+      webhookSecret: developerStripeWebhookSecret,
+      prices: {
+        credits1000: env.STRIPE_PRICE_CREDITS_1000 || "",
+        credits2500: env.STRIPE_PRICE_CREDITS_2500 || "",
+        credits10000: env.STRIPE_PRICE_CREDITS_10000 || "",
+        builderMonthly: env.STRIPE_PRICE_BUILDER_MONTHLY || "",
+        builderAnnual: env.STRIPE_PRICE_BUILDER_ANNUAL || "",
+        scaleMonthly: env.STRIPE_PRICE_SCALE_MONTHLY || "",
+        scaleAnnual: env.STRIPE_PRICE_SCALE_ANNUAL || "",
+      },
+    },
   },
   corsOrigins:
     env.NODE_ENV === "production"

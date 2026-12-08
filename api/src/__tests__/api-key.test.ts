@@ -83,12 +83,24 @@ describe("machine API keys", () => {
         message: "Give a valid TaxSorted API key.",
         requiredScope: "sdlt:calculate",
         access: {
-          availability: "credentialed-design-partner",
-          publicSelfServiceKeyProvisioning: false,
+          availability: "self-service-sandbox-and-paid",
+          publicSelfServiceKeyProvisioning: true,
+          selfServiceConsoleUrl: "https://taxsorted.io/developers",
           confidentialAccessRequestIntake: false,
           browserAccountProvidesWorkspaceKey: false,
         },
+        pricing: {
+          currency: "GBP",
+          sandboxFreeMonthlyLiveCalls: 50,
+          sandboxFreeMonthlyTestCalls: 250,
+          paygUnitPricePence: 2,
+          consoleUrl: "https://taxsorted.io/developers",
+        },
         nextActions: expect.arrayContaining([
+          expect.objectContaining({
+            id: "get-free-api-key",
+            href: "https://taxsorted.io/developers?intent=create-key&scope=sdlt%3Acalculate",
+          }),
           expect.objectContaining({
             id: "inspect-professional-tools",
             href: "/v1/uk/professional-tools",
@@ -199,7 +211,8 @@ describe("machine API keys", () => {
       error: "insufficient_scope",
       requiredScope: "sdlt:calculate",
       access: {
-        publicSelfServiceKeyProvisioning: false,
+        publicSelfServiceKeyProvisioning: true,
+        selfServiceConsoleUrl: "https://taxsorted.io/developers",
         confidentialAccessRequestIntake: false,
       },
       nextActions: expect.arrayContaining([

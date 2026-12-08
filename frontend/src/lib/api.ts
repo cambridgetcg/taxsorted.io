@@ -138,6 +138,144 @@ export interface RailStatus {
   modules: readonly HmrcModuleDefinition[];
 }
 
+// ---- Developer Console (/v1/developer/*) ---------------------------------
+
+export type DeveloperPlanId = "sandbox" | "payg" | "builder" | "scale" | "enterprise";
+
+export type DeveloperComputeScope =
+  | "sdlt:calculate"
+  | "tax-expert:assess"
+  | "personal-tax:assess"
+  | "vat:validate";
+
+export interface DeveloperPlanSummary {
+  id: DeveloperPlanId;
+  label: string;
+  monthlyPricePence: number | null;
+  annualPricePence: number | null;
+  monthlyLiveIncluded: number;
+  monthlyTestIncluded: number;
+  rateLimitPerMinute: number;
+  fallbackPerCallPence: number | null;
+  summary: string;
+}
+
+export interface DeveloperScopePricing {
+  scope: DeveloperComputeScope;
+  unitPricePence: number;
+  tier: "standard" | "deep-assessment";
+  description: string;
+}
+
+export interface DeveloperCreditPack {
+  id: "credits_1000" | "credits_2500" | "credits_10000";
+  amountPence: number;
+  label: string;
+}
+
+export interface DeveloperKeySummary {
+  id: string;
+  name: string;
+  mode: "test" | "live";
+  prefix: string;
+  scopes: string[];
+  expiresAt: string | null;
+  revokedAt: string | null;
+  createdAt: string;
+}
+
+export interface DeveloperIssuedKey {
+  id: string;
+  name: string;
+  mode: "test" | "live";
+  prefix: string;
+  scopes: string[];
+  expiresAt: string;
+  plaintextKey: string;
+}
+
+export interface DeveloperAuditEvent {
+  id: string;
+  keyId: string | null;
+  actorKind: string;
+  eventType: string;
+  metadata: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface DeveloperWorkspace {
+  id: string;
+  name: string;
+  role: string;
+  status: string;
+  plan: DeveloperPlanId;
+  planLabel: string;
+  billingEmail: string | null;
+  hasBillingCustomer: boolean;
+  subscriptionStatus: string | null;
+  currentPeriodEnd: string | null;
+  creditBalancePence: number;
+  allowCreditFallback: boolean;
+  monthlySpendCapPence: number | null;
+  createdAt: string;
+  usage: {
+    periodYm: string;
+    resetsAt: string;
+    liveBillableCalls: number;
+    liveMonthlyLimit: number;
+    testBillableCalls: number;
+    testMonthlyLimit: number;
+    rateLimitPerMinute: number;
+    byScope: Array<{
+      mode: "test" | "live";
+      scope: string;
+      billableCalls: number;
+      nonBillableCalls: number;
+    }>;
+  };
+  keys: DeveloperKeySummary[];
+  recentAuditEvents: DeveloperAuditEvent[];
+}
+
+export interface DeveloperWorkspacesResponse {
+  selfServiceKeysEnabled: boolean;
+  stripeBillingEnabled: boolean;
+  plans: DeveloperPlanSummary[];
+  scopePricing: DeveloperScopePricing[];
+  creditPacks: DeveloperCreditPack[];
+  workspaces: DeveloperWorkspace[];
+}
+
+export interface CreateDeveloperWorkspaceResponse {
+  workspace: {
+    id: string;
+    name: string;
+    plan: "sandbox";
+    billingEmail: string | null;
+    createdAt: string;
+  };
+  issuedKeys: DeveloperIssuedKey[];
+  notice: string;
+}
+
+export interface IssueDeveloperKeyResponse {
+  key: DeveloperIssuedKey;
+  notice: string;
+}
+
+export interface RotateDeveloperKeyResponse {
+  key: DeveloperIssuedKey;
+  replacesKeyId: string;
+  notice: string;
+}
+
+export interface DeveloperBillingSettingsResponse {
+  workspaceId: string;
+  billingEmail: string | null;
+  allowCreditFallback: boolean;
+  monthlySpendCapPence: number | null;
+}
+
 // ---- Accounting-source bridge -------------------------------------------
 // These are the API's provider-neutral control-plane shapes. Raw accounting
 // records are returned only by pullAccountingSyncPage and are committed to the
@@ -663,4 +801,75 @@ export const api = {
       take their place — no body. */
   regenerateCodes: () =>
     call<RegenerateCodesResponse>("/v1/account/recovery-codes", { method: "POST" }),
+
+  // ---- Developer Console (/v1/developer/*) ---------------------------------
+
+  developerWorkspaces: () =>
+    call<DeveloperWorkspacesResponse>("/v1/developer/workspaces"),
+
+  createDeveloperWorkspace: (input: { name: string; billingEmail?: string }) =>
+    call<CreateDeveloperWorkspaceResponse>("/v1/developer/workspaces", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+
+  issueDeveloperKey: (
+    workspaceId: string,
+    input: {
+      name: string;
+      mode: "test" | "live";
+      scopes: DeveloperComputeScope[];
+      expiresInDays?: number;
+    },
+  ) =>
+    call<IssueDeveloperKeyResponse>(
+      `/v1/developer/workspaces/${encodeURIComponent(workspaceId)}/keys`,
+      { method: "POST", body: JSON.stringify(input) },
+    ),
+
+  rotateDeveloperKey: (
+    workspaceId: string,
+    keyId: string,
+    input?: { name?: string; expiresInDays?: number },
+  ) =>
+    call<RotateDeveloperKeyResponse>(
+      `/v1/developer/workspaces/${encodeURIComponent(workspaceId)}/keys/${encodeURIComponent(keyId)}/rotate`,
+      { method: "POST", body: JSON.stringify(input ?? {}) },
+    ),
+
+  revokeDeveloperKey: (workspaceId: string, keyId: string) =>
+    call<{ revoked: true; keyId: string; prefix: string; revokedAt: string }>(
+      `/v1/developer/workspaces/${encodeURIComponent(workspaceId)}/keys/${encodeURIComponent(keyId)}`,
+      { method: "DELETE" },
+    ),
+
+  updateDeveloperBillingSettings: (
+    workspaceId: string,
+    input: {
+      billingEmail?: string | null;
+      allowCreditFallback?: boolean;
+      monthlySpendCapPence?: number | null;
+    },
+  ) =>
+    call<DeveloperBillingSettingsResponse>(
+      `/v1/developer/workspaces/${encodeURIComponent(workspaceId)}/billing-settings`,
+      { method: "PATCH", body: JSON.stringify(input) },
+    ),
+
+  startDeveloperCheckout: (
+    workspaceId: string,
+    input:
+      | { kind: "credits"; packId: "credits_1000" | "credits_2500" | "credits_10000" }
+      | { kind: "subscription"; planId: "builder" | "scale"; interval: "month" | "year" },
+  ) =>
+    call<{ sessionId: string; checkoutUrl: string }>(
+      `/v1/developer/workspaces/${encodeURIComponent(workspaceId)}/checkout`,
+      { method: "POST", body: JSON.stringify(input) },
+    ),
+
+  openDeveloperBillingPortal: (workspaceId: string) =>
+    call<{ portalUrl: string }>(
+      `/v1/developer/workspaces/${encodeURIComponent(workspaceId)}/billing-portal`,
+      { method: "POST", body: JSON.stringify({}) },
+    ),
 };

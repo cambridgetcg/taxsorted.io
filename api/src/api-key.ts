@@ -2,6 +2,14 @@ import { createHash } from "node:crypto";
 import type { Context, Next } from "hono";
 import { sql } from "./db.js";
 import {
+  API_SCOPE_PRICING,
+  currentPeriodYm,
+  isApiPlanId,
+  type ApiComputeScope,
+  type WorkspaceBillingContext,
+} from "./api-billing.js";
+import {
+  developerConsoleUrl,
   professionalToolsAccess,
   professionalToolsOpenApiPath,
   professionalToolsPath,
@@ -64,6 +72,20 @@ function recoveryHeaders(
   );
 }
 
+function pricingHintFor(requiredScope?: string) {
+  const scopePricing =
+    requiredScope && requiredScope in API_SCOPE_PRICING
+      ? API_SCOPE_PRICING[requiredScope as ApiComputeScope]
+      : null;
+  return {
+    currency: "GBP",
+    sandboxFreeMonthlyLiveCalls: 50,
+    sandboxFreeMonthlyTestCalls: 250,
+    ...(scopePricing ? { paygUnitPricePence: scopePricing.unitPricePence } : {}),
+    consoleUrl: developerConsoleUrl,
+  };
+}
+
 function invalidKey(c: Context, requiredScope?: string) {
   recoveryHeaders(c, "invalid_token", requiredScope);
   return c.json(
@@ -71,11 +93,11 @@ function invalidKey(c: Context, requiredScope?: string) {
       error: "invalid_api_key",
       message: "Give a valid TaxSorted API key.",
       requestId: requestIdFor(c),
-      ...(requiredScope ? { requiredScope } : {}),
+      ...(requiredScope ? { requiredScope, pricing: pricingHintFor(requiredScope) } : {}),
       access: professionalToolsAccess,
       nextActions: workspaceKeyRecoveryActions(requiredScope),
     },
-    401
+    401,
   );
 }
 
@@ -101,6 +123,23 @@ function safeKeyPrefix(value: unknown): string {
   return value;
 }
 
+function extractBillingContext(row: Record<string, unknown>): WorkspaceBillingContext {
+  const hasBillingColumns = row.plan !== undefined;
+  return {
+    plan: isApiPlanId(row.plan) ? row.plan : "sandbox",
+    creditBalancePence: Number(row.credit_balance_pence ?? 0),
+    allowCreditFallback: Boolean(row.allow_credit_fallback ?? false),
+    monthlySpendCapPence:
+      row.monthly_spend_cap_pence === null || row.monthly_spend_cap_pence === undefined
+        ? null
+        : Number(row.monthly_spend_cap_pence),
+    monthlyLiveUsed: Number(row.monthly_live_used ?? 0),
+    monthlyTestUsed: Number(row.monthly_test_used ?? 0),
+    monthlyCreditSpentPence: Number(row.monthly_credit_spent_pence ?? 0),
+    billingStateAvailable: hasBillingColumns,
+  };
+}
+
 function workspaceKeyMiddleware(requiredScope?: string) {
   return async (c: Context, next: Next) => {
     const authorization = c.req.header("Authorization") ?? "";
@@ -109,6 +148,7 @@ function workspaceKeyMiddleware(requiredScope?: string) {
     const format = API_KEY.exec(raw);
     if (!format) return invalidKey(c, requiredScope);
 
+    const periodYm = currentPeriodYm();
     const [row] = await sql`
       select
         k.id,
@@ -117,7 +157,32 @@ function workspaceKeyMiddleware(requiredScope?: string) {
         k.mode,
         k.scopes,
         k.created_at,
-        k.expires_at
+        k.expires_at,
+        w.plan,
+        w.credit_balance_pence,
+        w.allow_credit_fallback,
+        w.monthly_spend_cap_pence,
+        coalesce((
+          select sum(u.billable_calls)
+          from api_usage_monthly u
+          where u.workspace_id = w.id
+            and u.period_ym = ${periodYm}
+            and u.mode = 'live'
+        ), 0)::int as monthly_live_used,
+        coalesce((
+          select sum(u.billable_calls)
+          from api_usage_monthly u
+          where u.workspace_id = w.id
+            and u.period_ym = ${periodYm}
+            and u.mode = 'test'
+        ), 0)::int as monthly_test_used,
+        coalesce((
+          select sum(-l.delta_pence)
+          from api_credit_ledger l
+          where l.workspace_id = w.id
+            and l.kind = 'api_call_debit'
+            and to_char(l.created_at at time zone 'UTC', 'YYYY-MM') = ${periodYm}
+        ), 0)::bigint as monthly_credit_spent_pence
       from api_keys k
       join api_workspaces w on w.id = k.workspace_id
       where k.key_hash = ${hashApiKey(raw)}
@@ -146,7 +211,7 @@ function workspaceKeyMiddleware(requiredScope?: string) {
           access: professionalToolsAccess,
           nextActions: workspaceKeyRecoveryActions(requiredScope),
         },
-        403
+        403,
       );
     }
 
@@ -154,6 +219,7 @@ function workspaceKeyMiddleware(requiredScope?: string) {
     c.set("apiKeyId", row.id as string);
     c.set("apiKeyMode", row.mode as "test" | "live");
     c.set("apiScopes", scopes);
+    c.set("apiWorkspaceBilling", extractBillingContext(row as Record<string, unknown>));
     if (!requiredScope) {
       c.set("apiWorkspace", { id: row.workspace_id as string });
       c.set("apiPresentedKey", {

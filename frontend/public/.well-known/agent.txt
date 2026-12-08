@@ -94,27 +94,35 @@ professional-opportunities-effects: read-only research; no client intake, privat
 professional-opportunities-private-material: stays with the prospective client or instructed professional in their approved matter system
 professional-tools: GET https://api.taxsorted.io/v1/uk/professional-tools
 professional-tools-openapi: GET https://api.taxsorted.io/openapi/professional-tools-uk.json
-professional-tools-status: credentialed design partner; two executable stateless tasks
+professional-tools-status: self-service sandbox and paid; four executable stateless tasks
 professional-tools-audiences: solicitors and conveyancers; accountants and tax advisers
-professional-tools-access: operator-issued workspace keys for existing design partners
-professional-tools-access-gap: no public self-service key provisioning and no confidential access-request intake
+professional-tools-access: self-service passkey-authenticated workspaces at https://taxsorted.io/developers (50 live + 250 test free calls/month, plus optional Stripe GBP credits or monthly subscriptions)
+professional-tools-access-gap: browser session cookies are never accepted as workspace keys and no confidential access-request intake is live
 professional-workspace-key: GET https://api.taxsorted.io/v1/api-workspace
 professional-workspace-key-authentication: Bearer TaxSorted workspace key; no task scope required
 professional-workspace-key-cors: server-to-server; browser bearer calls are not supported
 professional-workspace-key-input: no query string and no declared request body; either is rejected with 400 before authentication; no client or tax facts
 professional-workspace-key-output: presented key and workspace IDs, key prefix, mode, scopes, creation and expiry or null for a legacy non-expiring key; no workspace name, sibling keys, hashes or secrets
-professional-key-lifecycle: operator-managed inspect, finite-expiry issue, overlapping rotate and explicit revoke; no self-service, public delivery or authenticated admin audit trail
+professional-key-lifecycle: self-service passkey console (https://taxsorted.io/developers) and operator CLI: inspect, finite-expiry issue, overlapping rotate, explicit revoke and workspace key audit trail
 professional-tools-data-boundary: the key identifies the calling workspace; minimized financial or transaction facts may still be personal data without direct identifiers
 professional-tools-client-matter-records: none
 professional-tools-filing: none; the separate browser HMRC rail is sandbox-only and is not connected to workspace-key tasks
 professional-tools-evidence-archive: none; caller must retain the exact request, response, X-Request-ID, versions, sources and professional sign-off
-professional-tools-production-contract-gaps: no published rate limit, professional privacy and retention policy, security assessment, self-service key lifecycle, authenticated admin audit trail, high-availability contract or SLA
+professional-tools-production-contract-gaps: formal professional privacy and retention policy, independent security assessment, high-availability contract and SLA are not yet published
 sdlt-calculation: POST https://api.taxsorted.io/v1/uk/sdlt/calculations
 sdlt-calculation-required-scope: sdlt:calculate
 sdlt-calculation-kind: stateless deterministic computation for one ordinary residential dwelling in England or Northern Ireland
 sdlt-calculation-review-boundary: recognised complex, unknown, out-of-scope or future-effective-date cases return needs_review without a tax figure
 sdlt-calculation-effects: calculation only; no client record, return preparation, filing or external state change
 sdlt-calculation-trust: request hash covers normalized facts and ruleset revision; evaluatedOn reports the separate server-date boundary
+personal-tax-thresholds: POST https://api.taxsorted.io/v1/uk/personal-tax/thresholds
+personal-tax-thresholds-required-scope: personal-tax:assess
+personal-tax-thresholds-kind: stateless quarter-pence 2026/27 Adjusted Net Income, Personal Allowance taper, HICBC and Tax-Free Childcare income-test assessment
+personal-tax-thresholds-effects: calculation only; missing facts remain needs-facts; no storage or filing
+vat-validate: POST https://api.taxsorted.io/v1/uk/vat/validate
+vat-validate-required-scope: vat:validate
+vat-validate-kind: pure stateless 9-box UK VAT return money-contract validation and exact integer-pence Box 3 / Box 5 totals verification
+vat-validate-effects: validation only; no storage and no HMRC connection
 politics-public-office-pathways: GET https://api.taxsorted.io/v1/politics/uk/public-office-pathways
 politics-public-office-pathways-schema: GET https://api.taxsorted.io/v1/politics/uk/public-office-pathways/schema
 politics-public-office-pathways-scope: current-law, non-partisan routes for UK MP elections in Great Britain and England principal councillors; named gaps for other offices
@@ -142,7 +150,7 @@ tax-position-passport-data: portable income-source facts, user-named evidence st
 tax-expert-assessment: POST https://api.taxsorted.io/v1/uk/tax-expert/mtd-income-tax/assessments
 tax-expert-assessment-authentication: Bearer TaxSorted workspace key
 tax-expert-assessment-required-scope: tax-expert:assess
-tax-expert-assessment-availability: credentialed design partner; no public self-service key provisioning
+tax-expert-assessment-availability: self-service sandbox and paid at https://taxsorted.io/developers
 tax-expert-assessment-kind: stateless computation
 tax-expert-assessment-input-sensitivity: financial facts; no name, NINO, UTR or address requested
 tax-expert-assessment-workspace-identity: the workspace key identifies the calling workspace

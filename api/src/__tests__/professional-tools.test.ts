@@ -9,7 +9,9 @@ import { registerDeveloperApi } from "../developer-api.js";
 import { apiErrorHandler } from "../error-handler.js";
 import {
   mtdIncomeTaxAssessmentRequestExample,
+  personalTaxThresholdsRequestExample,
   sdltCalculationRequestExample,
+  vatReturnValidateRequestExample,
 } from "../professional-tools-examples.js";
 import { requestId } from "../request-id.js";
 
@@ -53,10 +55,11 @@ describe("UK professional tools API", () => {
     const body = await response.json();
     expect(body).toMatchObject({
       schema: "taxsorted.uk.professional-tools/1",
-      status: "credentialed-design-partner",
+      status: "self-service-sandbox-and-paid",
       access: {
-        availability: "credentialed-design-partner",
-        publicSelfServiceKeyProvisioning: false,
+        availability: "self-service-sandbox-and-paid",
+        publicSelfServiceKeyProvisioning: true,
+        selfServiceConsoleUrl: "https://taxsorted.io/developers",
         confidentialAccessRequestIntake: false,
         browserAccountProvidesWorkspaceKey: false,
         workspaceKeyIdentifiesCallingWorkspace: true,
@@ -73,6 +76,16 @@ describe("UK professional tools API", () => {
           changesState: false,
         },
       },
+      pricing: {
+        currency: "GBP",
+        consoleUrl: "https://taxsorted.io/developers",
+        scopeUnitPricesPence: {
+          "sdlt:calculate": 2,
+          "vat:validate": 2,
+          "tax-expert:assess": 5,
+          "personal-tax:assess": 5,
+        },
+      },
       practiceRecord: {
         applicationStoresRequestsOrResults: false,
         immutableEvidenceArchiveAvailable: false,
@@ -84,9 +97,9 @@ describe("UK professional tools API", () => {
         overlappingRotation: true,
         explicitRevocation: true,
         newKeysRequireFiniteExpiry: true,
-        selfService: false,
-        securePublicDeliveryAvailable: false,
-        authenticatedAdminAuditTrailAvailable: false,
+        selfService: true,
+        securePublicDeliveryAvailable: true,
+        authenticatedAdminAuditTrailAvailable: true,
       },
       boundaries: {
         clientOrMatterRecords: false,
@@ -96,10 +109,10 @@ describe("UK professional tools API", () => {
         filingOrSubmission: false,
         taskRoutesConnectToHmrc: false,
         productionSla: false,
-        publishedRateLimitContract: false,
+        publishedRateLimitContract: true,
         publishedProfessionalPrivacyAndRetentionPolicy: false,
         publishedSecurityAssessment: false,
-        selfServiceKeyRotationOrRevocation: false,
+        selfServiceKeyRotationOrRevocation: true,
         publishedHighAvailabilityContract: false,
       },
     });
@@ -121,6 +134,22 @@ describe("UK professional tools API", () => {
         requiredScope: "tax-expert:assess",
         request: expect.objectContaining({
           example: mtdIncomeTaxAssessmentRequestExample,
+        }),
+      }),
+      expect.objectContaining({
+        id: "personal-tax-thresholds",
+        operationId: "assessPersonalTaxThresholds",
+        requiredScope: "personal-tax:assess",
+        request: expect.objectContaining({
+          example: personalTaxThresholdsRequestExample,
+        }),
+      }),
+      expect.objectContaining({
+        id: "vat-return-validation",
+        operationId: "validateUkVatReturn",
+        requiredScope: "vat:validate",
+        request: expect.objectContaining({
+          example: vatReturnValidateRequestExample,
         }),
       }),
     ]);
@@ -146,12 +175,14 @@ describe("UK professional tools API", () => {
     expect(document["x-taxsorted-slice"].id).toBe("professional-tools-uk");
     expect(Object.keys(document.paths).sort()).toEqual([
       "/v1/api-workspace",
+      "/v1/uk/personal-tax/thresholds",
       "/v1/uk/professional-tools",
       "/v1/uk/sdlt/calculations",
       "/v1/uk/tax-expert",
       "/v1/uk/tax-expert/mtd-income-tax/assessments",
       "/v1/uk/tax-expert/tax-position-passport/examples/mtd-income-tax",
       "/v1/uk/tax-expert/tax-position-passport/schema",
+      "/v1/uk/vat/validate",
     ]);
     expect(document.paths["/v1/uk/professional-tools"].get.security).toEqual(
       [],

@@ -2,10 +2,12 @@ export const professionalToolsPath = "/v1/uk/professional-tools";
 export const professionalToolsOpenApiPath =
   "/openapi/professional-tools-uk.json";
 export const apiWorkspacePath = "/v1/api-workspace";
+export const developerConsoleUrl = "https://taxsorted.io/developers";
 
 export const professionalToolsAccess = {
-  availability: "credentialed-design-partner",
-  publicSelfServiceKeyProvisioning: false,
+  availability: "self-service-sandbox-and-paid",
+  publicSelfServiceKeyProvisioning: true,
+  selfServiceConsoleUrl: developerConsoleUrl,
   confidentialAccessRequestIntake: false,
   browserAccountProvidesWorkspaceKey: false,
   workspaceKeyIdentifiesCallingWorkspace: true,
@@ -40,14 +42,25 @@ export const professionalAuthenticationResponseHeaders = {
 } as const;
 
 export function workspaceKeyRecoveryActions(requiredScope?: string) {
+  const scopeQuery = requiredScope
+    ? `?intent=create-key&scope=${encodeURIComponent(requiredScope)}`
+    : "?intent=create-key";
   return [
+    {
+      id: "get-free-api-key",
+      method: "GET",
+      href: `${developerConsoleUrl}${scopeQuery}`,
+      accepts: ["text/html"],
+      description:
+        "Mint a free self-service workspace API key in the Developer Console (50 live + 250 test calls/month, no credit card).",
+    },
     {
       id: "inspect-professional-tools",
       method: "GET",
       href: professionalToolsPath,
       accepts: ["application/json"],
       description:
-        "Read the available professional tasks, scope boundary and current access gap.",
+        "Read the available professional tasks, pricing tiers, scope boundaries and examples.",
     },
     {
       id: "inspect-professional-openapi",

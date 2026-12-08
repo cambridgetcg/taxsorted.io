@@ -78,7 +78,7 @@ const discoveryDoors: readonly DiscoveryDoor[] = [
     external: true,
     format: "application/vnd.oai.openapi+json;version=3.1",
     purpose:
-      "Complete API specification including server-to-server workspace-key endpoints for SDLT, MTD readiness and key inspection.",
+      "Complete API specification including server-to-server workspace-key endpoints for SDLT, MTD readiness, 2026/27 personal-tax thresholds, 9-box VAT validation and key inspection.",
   },
 ];
 
@@ -112,6 +112,26 @@ const bothWorldsRows: readonly ParityRow[] = [
     modeLabel: "Workspace-key stateless API",
     boundary:
       "Deterministic integer-pence calculation (scope sdlt:calculate) with SHA-256 request hash and dated sources. Complex, unknown or future-dated cases return needs_review.",
+  },
+  {
+    journey: "2026/27 Personal tax thresholds (ANI, HICBC & Tax-Free Childcare)",
+    humanHref: "/uk/personal-tax",
+    humanLabel: "/uk/personal-tax",
+    machineLabel: "POST /v1/uk/personal-tax/thresholds",
+    machineHref: "https://api.taxsorted.io/openapi/professional-tools-uk.json",
+    modeLabel: "Same engine · browser-local or workspace-key API",
+    boundary:
+      "Quarter-pence Adjusted Net Income, £100k–£125,140 Personal Allowance taper, £60k–£80k HICBC and Tax-Free Childcare income test (scope personal-tax:assess). Missing inputs stay needs-facts.",
+  },
+  {
+    journey: "9-box UK VAT return validation",
+    humanHref: "/vat",
+    humanLabel: "/vat",
+    machineLabel: "POST /v1/uk/vat/validate",
+    machineHref: "https://api.taxsorted.io/openapi/professional-tools-uk.json",
+    modeLabel: "Workspace-key stateless API",
+    boundary:
+      "Pure HMRC 9-box money-contract validator in exact integer pence (scope vat:validate) returning field errors and derived Box 3 / Box 5 totals without contacting HMRC.",
   },
   {
     journey: "Tax Position Passport",
@@ -181,7 +201,7 @@ const hardWalls: readonly string[] = [
   'Supply literal "unknown" where a fact is not known — TaxSorted never silently reads an unknown answer as zero.',
   "Publication gates, overdue-source stops (source_review_required), needs_review outcomes and emergency stops remain authoritative.",
   "Public discovery routes set no cookies, open no browser session, accept only GET/HEAD/OPTIONS and reject query parameters with typed RFC 9457 recovery nextActions.",
-  "Stateless computation routes (SDLT and MTD readiness) require a server-to-server Bearer workspace key, store zero request facts or answers, set usedForTraining: false and never echo input facts in errors.",
+  "Stateless computation routes (SDLT, MTD readiness, personal-tax thresholds and VAT validation) require a server-to-server Bearer workspace key from /developers, store zero request facts or answers, set usedForTraining: false and never echo input facts in errors.",
   "GitHub repository guides and issue trackers require a GitHub account and collaborator access; every direct HTTPS public API endpoint listed here remains open without an account.",
 ];
 
@@ -207,9 +227,15 @@ export default function AgentsDoorwayPage() {
         </p>
 
         <div className="mt-6 flex flex-wrap gap-3">
+          <Link
+            href="/developers"
+            className="inline-flex min-h-11 items-center rounded-full bg-accent px-5 text-base font-medium text-white hover:bg-accent-deep"
+          >
+            Get a free API key
+          </Link>
           <a
             href="https://api.taxsorted.io/v1/wake"
-            className="inline-flex min-h-11 items-center rounded-full bg-accent px-5 text-base font-medium text-white hover:bg-accent-deep"
+            className="inline-flex min-h-11 items-center rounded-full border border-line-strong px-5 text-base font-medium text-ink hover:bg-accent-soft"
           >
             GET /v1/wake
           </a>
@@ -242,9 +268,14 @@ export default function AgentsDoorwayPage() {
             read-only and sessionless.
           </li>
           <li>
-            Stateless computation endpoints (SDLT and MTD readiness) use a
-            server-to-server workspace key, store no facts and never train on
-            caller data.
+            Stateless computation endpoints (SDLT, MTD readiness, personal-tax
+            thresholds and VAT validation) use a self-service server-to-server
+            workspace key from{" "}
+            <Link href="/developers" className="text-accent underline underline-offset-4">
+              /developers
+            </Link>{" "}
+            (50 live + 250 test free calls/month), store no facts and never train
+            on caller data.
           </li>
           <li>
             Personal preparation (<code className="rounded bg-paper px-1">/prepare</code>,{" "}
@@ -376,8 +407,14 @@ export default function AgentsDoorwayPage() {
         </h2>
         <p className="mt-2 max-w-3xl text-base text-ink-soft">
           All public calls work straight from a terminal. Authenticated task calls
-          require an operator-issued workspace key (no self-service key minting or
-          browser Bearer calls).
+          use a self-service server-to-server workspace key minted on{" "}
+          <Link
+            href="/developers"
+            className="font-medium text-accent underline underline-offset-4 hover:text-accent-deep"
+          >
+            /developers
+          </Link>{" "}
+          (50 live + 250 test free calls/month; no browser Bearer CORS).
         </p>
 
         <div className="mt-6 grid gap-6 lg:grid-cols-2">
