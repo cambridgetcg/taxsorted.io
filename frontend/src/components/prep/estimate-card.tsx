@@ -50,6 +50,11 @@ function currentQuarterIndex(taxYear: TaxYear, election: "standard" | "calendar"
  * line individually sourced. Nothing here is a bill — the headline says so
  * loudly, and `paymentsOnAccount` only appears once a prior-year figure
  * (typed here, session-only — never persisted) triggers it.
+ *
+ * Other taxable income (a salary, a pension) changes the bands the business
+ * profit falls into, so the total waits for it: a blank answer means "not
+ * known yet" and leaves the total open, and 0 means "none". Unknown is never
+ * zero. The answer is session-only, like the prior-year figure.
  */
 export function EstimateCard({ records, taxYear, election }: EstimateCardProps) {
   // Same mount-guard reasoning as QuarterCard: "today" must not differ
@@ -60,6 +65,8 @@ export function EstimateCard({ records, taxYear, election }: EstimateCardProps) 
 
   const [priorYearInput, setPriorYearInput] = useState("");
   const priorYearId = useId();
+  const [otherIncomeInput, setOtherIncomeInput] = useState("");
+  const otherIncomeId = useId();
 
   const quarterIndex = mounted ? currentQuarterIndex(taxYear, election) : 4;
   const figures = deriveFigures(records, taxYear, election, quarterIndex);
@@ -68,12 +75,18 @@ export function EstimateCard({ records, taxYear, election }: EstimateCardProps) 
   const priorYearError = parsedPriorYear === "invalid" ? INVALID_AMOUNT_MESSAGE : null;
   const priorYearSaBill = typeof parsedPriorYear === "number" ? parsedPriorYear : undefined;
 
+  const parsedOtherIncome = parsePounds(otherIncomeInput);
+  const otherIncomeError = parsedOtherIncome === "invalid" ? INVALID_AMOUNT_MESSAGE : null;
+  // Blank (or not yet valid) stays unknown: the engine leaves the total open rather than guess.
+  const otherNonSavingsIncome = typeof parsedOtherIncome === "number" ? parsedOtherIncome : null;
+
   const estimate = estimateLiability({
     taxYear,
     tradingProfit: figures.tradingProfit,
     propertyIncome: figures.propertyIncome,
     propertyExpenses: figures.propertyExpenses,
     residentialFinanceCosts: figures.residentialFinanceCosts,
+    otherNonSavingsIncome,
     priorYearSaBill,
   });
 
@@ -91,7 +104,40 @@ export function EstimateCard({ records, taxYear, election }: EstimateCardProps) 
           </AlertDescription>
         </Alert>
 
-        <p className="text-4xl font-bold text-ink">{gbp(estimate.totalLiability)}</p>
+        {estimate.totalLiability === null ? (
+          <div className="space-y-1">
+            <p className="text-2xl font-bold text-ink">Not worked out yet</p>
+            <p className="text-sm text-ink-soft">
+              Your bill depends on any other taxable income this tax year, such as a salary or a
+              pension. Add it below, or enter 0 if you have none.
+            </p>
+          </div>
+        ) : (
+          <p className="text-4xl font-bold text-ink">{gbp(estimate.totalLiability)}</p>
+        )}
+
+        <div className="space-y-1.5">
+          <Label htmlFor={otherIncomeId}>
+            Other taxable income this tax year (£), such as a salary or pension. Leave out savings
+            interest and dividends. Enter 0 if you have none. Used only for this estimate and never
+            saved.
+          </Label>
+          <Input
+            id={otherIncomeId}
+            type="text"
+            inputMode="decimal"
+            placeholder="Not answered yet"
+            value={otherIncomeInput}
+            aria-invalid={otherIncomeError ? true : undefined}
+            aria-describedby={otherIncomeError ? `${otherIncomeId}-error` : undefined}
+            onChange={(e) => setOtherIncomeInput(e.target.value)}
+          />
+          {otherIncomeError ? (
+            <p id={`${otherIncomeId}-error`} className="text-sm text-red-600">
+              {otherIncomeError}
+            </p>
+          ) : null}
+        </div>
 
         {figures.recordCount === 0 ? (
           <p className="text-sm text-ink-soft">
@@ -113,6 +159,9 @@ export function EstimateCard({ records, taxYear, election }: EstimateCardProps) 
           </p>
         ) : null}
 
+        {estimate.totalLiability === null ? (
+          <p className="text-sm font-medium text-ink">What we can already work out:</p>
+        ) : null}
         <ul className="space-y-1.5 text-sm text-ink-soft">
           {estimate.lines.map((line, i) => (
             <li key={i}>

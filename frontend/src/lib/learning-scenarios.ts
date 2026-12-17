@@ -67,15 +67,19 @@ const {
 const allowanceProfit = grossTradingIncome - config.tradingAllowance.value;
 const ordinaryMethodProfit = grossTradingIncome - ordinaryMethodDeductions;
 
+// Learning examples are invented people, so each one states its other income outright
+// (none, unless the example gives a figure). A real person's unknown never becomes 0 here.
 function estimatedLiability(tradingProfit: number, otherNonSavingsIncome = 0): number {
-  return estimateLiability({
+  const { totalLiability } = estimateLiability({
     taxYear: TAX_YEAR,
     tradingProfit,
     propertyIncome: 0,
     propertyExpenses: 0,
     residentialFinanceCosts: 0,
     otherNonSavingsIncome,
-  }).totalLiability;
+  });
+  if (totalLiability === null) throw new Error("A learning example must state its other income");
+  return totalLiability;
 }
 
 const estimatedTaxDifference =

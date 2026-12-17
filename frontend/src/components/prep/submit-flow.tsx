@@ -647,6 +647,9 @@ function CalcPanel({
         propertyIncome: figures.propertyIncome,
         propertyExpenses: figures.propertyExpenses,
         residentialFinanceCosts: figures.residentialFinanceCosts,
+        // These records only: HMRC may also hold a salary or pension we cannot see,
+        // and the copy beside the figure says so.
+        otherNonSavingsIncome: 0,
       }),
     [taxYear, figures]
   );
@@ -654,6 +657,7 @@ function CalcPanel({
   const diverges =
     calcState.kind === "complete" &&
     calcState.incomeTaxAndNicsDuePounds !== null &&
+    ourEstimate.totalLiability !== null &&
     Math.round(calcState.incomeTaxAndNicsDuePounds * 100) !== ourEstimate.totalLiability;
 
   return (
@@ -697,13 +701,16 @@ function CalcPanel({
             </div>
             <div className="rounded-lg border border-line p-3">
               <p className="text-xs text-ink-soft">TaxSorted estimate</p>
-              <p className="text-xl font-bold text-ink">{gbp(ourEstimate.totalLiability)}</p>
+              <p className="text-xl font-bold text-ink">
+                {ourEstimate.totalLiability === null ? "Not worked out" : gbp(ourEstimate.totalLiability)}
+              </p>
+              <p className="text-xs text-ink-soft">From these records only</p>
             </div>
           </div>
           {diverges ? (
             <p className="text-sm text-ink-soft">
               HMRC&apos;s number wins — ours is an estimate; differences usually mean records we
-              can&apos;t see.
+              can&apos;t see, or other income HMRC holds, such as a salary or pension.
             </p>
           ) : null}
           {calcState.taxableIncomePounds !== null ? (

@@ -123,12 +123,16 @@ export default function DashboardClient({ today, store: injectedStore }: Dashboa
   const quarterIndex = quarter?.index ?? 4;
 
   const figures = deriveFigures(readyRecords, TAX_YEAR, ELECTION, quarterIndex);
+  // The dashboard has nowhere to ask about a salary or pension, so it states its assumption
+  // instead of hiding it: this figure is for someone whose only taxable income is these records,
+  // and the copy below says so. The full breakdown asks and leaves the total open until answered.
   const estimate = estimateLiability({
     taxYear: TAX_YEAR,
     tradingProfit: figures.tradingProfit,
     propertyIncome: figures.propertyIncome,
     propertyExpenses: figures.propertyExpenses,
     residentialFinanceCosts: figures.residentialFinanceCosts,
+    otherNonSavingsIncome: 0,
   });
 
   return (
@@ -231,8 +235,16 @@ export default function DashboardClient({ today, store: injectedStore }: Dashboa
               <p className="text-sm text-ink-soft">
                 The estimate is paused because separate businesses must not be combined.
               </p>
+            ) : estimate.totalLiability === null ? (
+              <p className="text-sm text-ink-soft">Not worked out yet.</p>
             ) : (
-              <p className="text-4xl font-bold text-ink">{gbp(estimate.totalLiability)}</p>
+              <>
+                <p className="text-4xl font-bold text-ink">{gbp(estimate.totalLiability)}</p>
+                <p className="text-sm text-ink-soft">
+                  If these records are your only taxable income. A salary or pension usually means
+                  more tax: add it on the full breakdown.
+                </p>
+              </>
             )}
             {books !== null && !recordsError && !hasMultipleLedgersForOneActivity && figures.recordCount === 0 ? (
               <p className="text-sm text-ink-soft">

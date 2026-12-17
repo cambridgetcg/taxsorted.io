@@ -25,16 +25,27 @@ export interface EstimateInput {
   propertyIncome: Pence          // property receipts
   propertyExpenses: Pence        // allowable, EXCLUDING residential finance costs
   residentialFinanceCosts: Pence
-  otherNonSavingsIncome?: Pence  // e.g. employment, taxed at rUK bands; default 0
+  /**
+   * Other non-savings income for the year, such as a salary or pension, taxed at rUK bands.
+   * Required, because unknown is never zero: 0 means the person said there is none; null means
+   * nobody has asked yet. With null, every figure that depends on total income stays null and
+   * `missing` names the fact still needed.
+   */
+  otherNonSavingsIncome: Pence | null
   priorYearSaBill?: Pence        // for POA forecast
 }
 
+/** A fact the estimate still needs before the figures that depend on it can be worked out. */
+export type EstimateMissingFact = 'otherNonSavingsIncome'
+
 export interface Estimate {
   kind: 'estimate'; scope: 'rUK'
-  personalAllowance: Pence       // after taper
-  incomeTax: Pence; class4: Pence; class2: Pence
-  s24Credit: Pence; s24CarriedForward: Pence
-  totalLiability: Pence
+  /** Facts still needed. While one is missing, every figure that depends on it is null. */
+  missing: EstimateMissingFact[]
+  personalAllowance: Pence | null       // after taper
+  incomeTax: Pence | null; class4: Pence; class2: Pence
+  s24Credit: Pence | null; s24CarriedForward: Pence | null
+  totalLiability: Pence | null
   paymentsOnAccount: null | { each: Pence; dates: [string, string] }
   lines: Array<{ label: string; amount: Pence; cite: string }>
 }
@@ -53,39 +64,43 @@ function poundsLabel(p: Pence): string {
 export function estimateLiability(input: EstimateInput): Estimate {
   const config = configFor(input.taxYear)
   const lines: Estimate['lines'] = []
+  const missing: EstimateMissingFact[] = []
 
   // --- Step 1: property profit (residential finance costs NOT deducted here — that's Section 24) ---
   const propertyProfit = Math.max(0, input.propertyIncome - input.propertyExpenses)
 
-  // --- Step 2: total income / ANI. M1 has no pension or Gift Aid inputs, so ANI == total income. ---
-  const otherIncome = input.otherNonSavingsIncome ?? 0
-  const totalIncome = input.tradingProfit + propertyProfit + otherIncome
-  const ani = totalIncome
-  lines.push({
-    label: 'Adjusted net income (M1: no pension contributions or Gift Aid inputs, so ANI = total income)',
-    amount: ani,
-    cite: config.paTaperThreshold.source,
-  })
+  // --- Steps 2 to 4 need every non-savings income, so they wait until other income is known. ---
+  // `== null` also catches an untyped caller that leaves the field out: unknown is never zero.
+  let incomeTaxPart: null | { totalIncome: Pence; personalAllowance: Pence; incomeTax: Pence } = null
+  if (input.otherNonSavingsIncome == null) {
+    missing.push('otherNonSavingsIncome')
+  } else {
+    // --- Step 2: total income / ANI. M1 has no pension or Gift Aid inputs, so ANI == total income. ---
+    const totalIncome = input.tradingProfit + propertyProfit + input.otherNonSavingsIncome
+    const ani = totalIncome
+    lines.push({
+      label: 'Adjusted net income (M1: no pension contributions or Gift Aid inputs, so ANI = total income)',
+      amount: ani,
+      cite: config.paTaperThreshold.source,
+    })
 
-  // --- Steps 3 and 4: canonical Personal Allowance + rUK non-savings bands ---
-  const bandResult = computeRestOfUkNonSavingsIncomeTaxPence({
-    totalIncomePence: totalIncome,
-    adjustedNetIncomePence: ani,
-  })
-  const personalAllowance = bandResult.personalAllowancePence
-  lines.push({ label: 'Personal Allowance (after taper)', amount: personalAllowance, cite: config.personalAllowance.source })
+    // --- Steps 3 and 4: canonical Personal Allowance + rUK non-savings bands ---
+    const bandResult = computeRestOfUkNonSavingsIncomeTaxPence({
+      totalIncomePence: totalIncome,
+      adjustedNetIncomePence: ani,
+    })
+    const personalAllowance = bandResult.personalAllowancePence
+    lines.push({ label: 'Personal Allowance (after taper)', amount: personalAllowance, cite: config.personalAllowance.source })
 
-  const basicSlice = bandResult.basicRateSlicePence
-  const higherSlice = bandResult.higherRateSlicePence
-  const additionalSlice = bandResult.additionalRateSlicePence
-  const basicTax = bandResult.basicTaxPence
-  const higherTax = bandResult.higherTaxPence
-  const additionalTax = bandResult.additionalTaxPence
-  const incomeTax = bandResult.totalIncomeTaxPence
+    const basicSlice = bandResult.basicRateSlicePence
+    const higherSlice = bandResult.higherRateSlicePence
+    const additionalSlice = bandResult.additionalRateSlicePence
+    if (basicSlice > 0) lines.push({ label: `Basic rate: ${poundsLabel(basicSlice)} @ ${config.basicRate.value * 100}%`, amount: bandResult.basicTaxPence, cite: config.basicRate.source })
+    if (higherSlice > 0) lines.push({ label: `Higher rate: ${poundsLabel(higherSlice)} @ ${config.higherRate.value * 100}%`, amount: bandResult.higherTaxPence, cite: config.higherRate.source })
+    if (additionalSlice > 0) lines.push({ label: `Additional rate: ${poundsLabel(additionalSlice)} @ ${config.additionalRate.value * 100}%`, amount: bandResult.additionalTaxPence, cite: config.additionalRate.source })
 
-  if (basicSlice > 0) lines.push({ label: `Basic rate: ${poundsLabel(basicSlice)} @ ${config.basicRate.value * 100}%`, amount: basicTax, cite: config.basicRate.source })
-  if (higherSlice > 0) lines.push({ label: `Higher rate: ${poundsLabel(higherSlice)} @ ${config.higherRate.value * 100}%`, amount: higherTax, cite: config.higherRate.source })
-  if (additionalSlice > 0) lines.push({ label: `Additional rate: ${poundsLabel(additionalSlice)} @ ${config.additionalRate.value * 100}%`, amount: additionalTax, cite: config.additionalRate.source })
+    incomeTaxPart = { totalIncome, personalAllowance, incomeTax: bandResult.totalIncomeTaxPence }
+  }
 
   // --- Step 5: Class 4 and Class 2 NIC (trading profit only — property income is not NICable) ---
   const c4Lower = config.class4LowerLimit.value
@@ -114,35 +129,40 @@ export function estimateLiability(input: EstimateInput): Estimate {
   // The third amount is adjusted TOTAL income: non-savings, non-dividend income above the
   // Personal Allowance (after losses and reliefs). M1 has only non-savings income and no loss
   // or relief inputs, so it is total income less the allowance actually given — not ANI.
-  const adjustedTotalIncome = Math.max(0, totalIncome - personalAllowance)
-  const s24 = residentialFinanceCostReduction({
-    financeCosts: input.residentialFinanceCosts,
-    propertyProfits: propertyProfit,
-    adjustedTotalIncome,
-    rate: config.s24CreditRate.value,
-  })
-  const s24Base = s24.relievableAmount
-  const s24CreditRaw = s24.reduction
-  // Carry-forward is the lowest-of-three remainder — computed before the income-tax cap
-  // below, and untouched by it (see residential-finance-costs.ts).
-  const s24CarriedForward = s24.carriedForward
+  // It depends on total income, so it stays open while other income is unknown.
+  let s24Credit: Pence | null = null
+  let s24CarriedForward: Pence | null = null
+  let totalLiability: Pence | null = null
+  if (incomeTaxPart) {
+    const { totalIncome, personalAllowance, incomeTax } = incomeTaxPart
+    const adjustedTotalIncome = Math.max(0, totalIncome - personalAllowance)
+    const s24 = residentialFinanceCostReduction({
+      financeCosts: input.residentialFinanceCosts,
+      propertyProfits: propertyProfit,
+      adjustedTotalIncome,
+      rate: config.s24CreditRate.value,
+    })
+    // Carry-forward is the lowest-of-three remainder — computed before the income-tax cap
+    // below, and untouched by it (see residential-finance-costs.ts).
+    s24CarriedForward = s24.carriedForward
 
-  // --- liability before the S24 cap ---
-  const liabilityBeforeS24 = incomeTax + class4 + class2
-  // STATUTORY RULE: the Section 24 credit is a reduction against INCOME TAX only — it never
-  // offsets Class 4 or Class 2 NIC (gov.uk "how it's worked out", config.s24CreditRate.source).
-  // Cap against incomeTax alone, not against liabilityBeforeS24, so the credit can never exceed
-  // the income tax actually due and can never create a refund against NIC.
-  const s24Credit = Math.min(s24CreditRaw, incomeTax)
+    // --- liability before the S24 cap ---
+    const liabilityBeforeS24 = incomeTax + class4 + class2
+    // STATUTORY RULE: the Section 24 credit is a reduction against INCOME TAX only — it never
+    // offsets Class 4 or Class 2 NIC (gov.uk "how it's worked out", config.s24CreditRate.source).
+    // Cap against incomeTax alone, not against liabilityBeforeS24, so the credit can never exceed
+    // the income tax actually due and can never create a refund against NIC.
+    s24Credit = Math.min(s24.reduction, incomeTax)
 
-  if (s24Base > 0) {
-    lines.push({ label: `Section 24 finance cost credit: ${config.s24CreditRate.value * 100}% × min(finance costs, property profit, adjusted total income)`, amount: s24Credit, cite: config.s24CreditRate.source })
+    if (s24.relievableAmount > 0) {
+      lines.push({ label: `Section 24 finance cost credit: ${config.s24CreditRate.value * 100}% × min(finance costs, property profit, adjusted total income)`, amount: s24Credit, cite: config.s24CreditRate.source })
+    }
+    if (s24CarriedForward > 0) {
+      lines.push({ label: `Section 24 finance costs carried forward to next year: £${(s24CarriedForward / 100).toFixed(2)}`, amount: s24CarriedForward, cite: config.s24CreditRate.source })
+    }
+
+    totalLiability = Math.max(0, liabilityBeforeS24 - s24Credit)
   }
-  if (s24CarriedForward > 0) {
-    lines.push({ label: `Section 24 finance costs carried forward to next year: £${(s24CarriedForward / 100).toFixed(2)}`, amount: s24CarriedForward, cite: config.s24CreditRate.source })
-  }
-
-  const totalLiability = Math.max(0, liabilityBeforeS24 - s24Credit)
 
   // --- Step 7: payments on account ---
   // Last year's bill sets the two payments towards THIS tax year: 31 January inside it and
@@ -165,8 +185,9 @@ export function estimateLiability(input: EstimateInput): Estimate {
   return {
     kind: 'estimate',
     scope: 'rUK',
-    personalAllowance,
-    incomeTax,
+    missing,
+    personalAllowance: incomeTaxPart?.personalAllowance ?? null,
+    incomeTax: incomeTaxPart?.incomeTax ?? null,
     class4,
     class2,
     s24Credit,
