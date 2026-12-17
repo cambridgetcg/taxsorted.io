@@ -647,6 +647,9 @@ function CalcPanel({
         propertyIncome: figures.propertyIncome,
         propertyExpenses: figures.propertyExpenses,
         residentialFinanceCosts: figures.residentialFinanceCosts,
+        // Unknown here: the estimate card asks for other taxable income and nothing passes
+        // its answer to this panel yet. Unknown is never zero, so our side stays open.
+        otherNonSavingsIncome: null,
       }),
     [taxYear, figures]
   );
@@ -654,6 +657,7 @@ function CalcPanel({
   const diverges =
     calcState.kind === "complete" &&
     calcState.incomeTaxAndNicsDuePounds !== null &&
+    ourEstimate.totalLiability !== null &&
     Math.round(calcState.incomeTaxAndNicsDuePounds * 100) !== ourEstimate.totalLiability;
 
   return (
@@ -697,7 +701,15 @@ function CalcPanel({
             </div>
             <div className="rounded-lg border border-line p-3">
               <p className="text-xs text-ink-soft">TaxSorted estimate</p>
-              <p className="text-xl font-bold text-ink">{gbp(ourEstimate.totalLiability)}</p>
+              <p className="text-xl font-bold text-ink">
+                {ourEstimate.totalLiability === null ? "Not worked out" : gbp(ourEstimate.totalLiability)}
+              </p>
+              {ourEstimate.totalLiability === null ? (
+                <p className="text-xs text-ink-soft">
+                  Needs your other taxable income, such as a salary or pension. The estimate card
+                  asks for it.
+                </p>
+              ) : null}
             </div>
           </div>
           {diverges ? (

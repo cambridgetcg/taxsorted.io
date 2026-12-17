@@ -213,6 +213,9 @@ describe("SubmitFlow", () => {
     expect(screen.queryByText("£12.35")).toBeNull();
     expect(screen.getByText(/hmrc's calculation \(sandbox\)/i)).toBeInTheDocument();
     expect(screen.getByText(/taxsorted estimate/i)).toBeInTheDocument();
+    // Our side waits for other taxable income instead of comparing a guess with HMRC's figure.
+    expect(screen.getByText("Not worked out")).toBeInTheDocument();
+    expect(screen.queryByText(/hmrc's number wins/i)).toBeNull();
     expect(mockApi.getCalc).toHaveBeenCalledWith("e1", "12345678", "2026-27");
   });
 
