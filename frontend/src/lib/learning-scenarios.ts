@@ -67,9 +67,9 @@ const {
 const allowanceProfit = grossTradingIncome - config.tradingAllowance.value;
 const ordinaryMethodProfit = grossTradingIncome - ordinaryMethodDeductions;
 
-// Learning examples are invented people, so each one states its other income outright
-// (none, unless the example gives a figure). A real person's unknown never becomes 0 here.
-function estimatedLiability(tradingProfit: number, otherNonSavingsIncome = 0): number {
+// Learning examples are invented people, so every call states the example's other income
+// outright (0 for none). There is no default, so no example can leave it out by accident.
+function estimatedLiability(tradingProfit: number, otherNonSavingsIncome: number): number {
   const { totalLiability } = estimateLiability({
     taxYear: TAX_YEAR,
     tradingProfit,
@@ -89,9 +89,10 @@ const estimatedTaxDifference =
 const businessMiles = 1_200;
 const mileage = mileageDeduction(businessMiles, "car-or-van", TAX_YEAR);
 const profitBeforeMileage = 3_000_000;
+const mileageExampleOtherIncome = 0; // the mileage example is a sole trader with no other income
 const mileageTaxKept =
-  estimatedLiability(profitBeforeMileage) -
-  estimatedLiability(profitBeforeMileage - mileage.amount);
+  estimatedLiability(profitBeforeMileage, mileageExampleOtherIncome) -
+  estimatedLiability(profitBeforeMileage - mileage.amount, mileageExampleOtherIncome);
 
 /**
  * Three finite worked examples. Money meanings stay separate: a visible cost,

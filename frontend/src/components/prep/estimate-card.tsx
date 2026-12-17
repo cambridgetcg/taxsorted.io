@@ -90,6 +90,26 @@ export function EstimateCard({ records, taxYear, election }: EstimateCardProps) 
     priorYearSaBill,
   });
 
+  // With a salary or pension, the figure above is tax on ALL income together. Tax already taken
+  // through PAYE comes off it before Self Assessment, and we don't know that amount, so the card
+  // says so and shows the share the business and property add (a difference of two calculations,
+  // not a guess about PAYE).
+  const otherIncomeAlone =
+    otherNonSavingsIncome !== null && otherNonSavingsIncome > 0
+      ? estimateLiability({
+          taxYear,
+          tradingProfit: 0,
+          propertyIncome: 0,
+          propertyExpenses: 0,
+          residentialFinanceCosts: 0,
+          otherNonSavingsIncome,
+        }).totalLiability
+      : null;
+  const recordsAdd =
+    otherIncomeAlone !== null && estimate.totalLiability !== null
+      ? estimate.totalLiability - otherIncomeAlone
+      : null;
+
   return (
     <Card>
       <CardHeader>
@@ -108,12 +128,26 @@ export function EstimateCard({ records, taxYear, election }: EstimateCardProps) 
           <div className="space-y-1">
             <p className="text-2xl font-bold text-ink">Not worked out yet</p>
             <p className="text-sm text-ink-soft">
-              Your bill depends on any other taxable income this tax year, such as a salary or a
+              The total depends on any other taxable income this tax year, such as a salary or a
               pension. Add it below, or enter 0 if you have none.
             </p>
           </div>
         ) : (
-          <p className="text-4xl font-bold text-ink">{gbp(estimate.totalLiability)}</p>
+          <div className="space-y-1">
+            <p className="text-4xl font-bold text-ink">{gbp(estimate.totalLiability)}</p>
+            {recordsAdd !== null ? (
+              <>
+                <p className="text-sm text-ink-soft">
+                  This is the Income Tax and National Insurance on all your income together, before
+                  taking off any tax already paid through PAYE. Your Self Assessment bill will be
+                  lower by that amount.
+                </p>
+                <p className="text-sm font-medium text-ink">
+                  Your business and property records add {gbp(recordsAdd)} of this.
+                </p>
+              </>
+            ) : null}
+          </div>
         )}
 
         <div className="space-y-1.5">

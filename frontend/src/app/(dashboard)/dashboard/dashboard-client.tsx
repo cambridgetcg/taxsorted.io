@@ -12,7 +12,6 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  estimateLiability,
   quarterForDate,
   type TaxYear,
 } from "@taxsorted/engine/uk/itsa";
@@ -22,7 +21,6 @@ import {
   type LocalBooksState,
 } from "@/lib/local-books";
 import { quarterSummaryFor } from "@/lib/quarter-summary";
-import { deriveFigures } from "@/lib/derive-figures";
 import { SOURCES } from "@/lib/sources";
 import { EducationNotice } from "@/components/prep/education-notice";
 import { StandStrip } from "@/components/dashboard-v2/stand-strip";
@@ -38,7 +36,7 @@ import {
 } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
-import { gbp, gbpCompact } from "@/lib/format";
+import { gbpCompact } from "@/lib/format";
 import { todayIsoLocal } from "@/lib/local-date";
 import { useMounted } from "@/lib/use-mounted";
 
@@ -117,23 +115,6 @@ export default function DashboardClient({ today, store: injectedStore }: Dashboa
   // honest copy, never a stuck "Loading…".
   const todayIso = today ?? (mounted ? todayIsoLocal() : null);
   const quarter = todayIso ? quarterForDate(todayIso, TAX_YEAR, ELECTION) : null;
-  // Q4 = the full tax year: the same deterministic fallback convention as
-  // estimate-card.tsx, used both pre-mount and when today sits outside the
-  // year's periods (the full year's records are then what's worth showing).
-  const quarterIndex = quarter?.index ?? 4;
-
-  const figures = deriveFigures(readyRecords, TAX_YEAR, ELECTION, quarterIndex);
-  // The dashboard has nowhere to ask about a salary or pension, so it states its assumption
-  // instead of hiding it: this figure is for someone whose only taxable income is these records,
-  // and the copy below says so. The full breakdown asks and leaves the total open until answered.
-  const estimate = estimateLiability({
-    taxYear: TAX_YEAR,
-    tradingProfit: figures.tradingProfit,
-    propertyIncome: figures.propertyIncome,
-    propertyExpenses: figures.propertyExpenses,
-    residentialFinanceCosts: figures.residentialFinanceCosts,
-    otherNonSavingsIncome: 0,
-  });
 
   return (
     <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
@@ -235,23 +216,18 @@ export default function DashboardClient({ today, store: injectedStore }: Dashboa
               <p className="text-sm text-ink-soft">
                 The estimate is paused because separate businesses must not be combined.
               </p>
-            ) : estimate.totalLiability === null ? (
-              <p className="text-sm text-ink-soft">Not worked out yet.</p>
             ) : (
+              // No bill figure here: the total depends on other taxable income (a salary, a
+              // pension), which only the full breakdown asks for and nothing stores, and unknown
+              // is never zero. This card points there instead of a number that could understate.
               <>
-                <p className="text-4xl font-bold text-ink">{gbp(estimate.totalLiability)}</p>
+                <p className="text-2xl font-bold text-ink">Not worked out yet</p>
                 <p className="text-sm text-ink-soft">
-                  If these records are your only taxable income. A salary or pension usually means
-                  more tax: add it on the full breakdown.
+                  The total depends on any other taxable income, such as a salary or a pension.
+                  Answer that on the full breakdown, or enter 0 there if you have none.
                 </p>
               </>
             )}
-            {books !== null && !recordsError && !hasMultipleLedgersForOneActivity && figures.recordCount === 0 ? (
-              <p className="text-sm text-ink-soft">
-                No confirmed local-book records are available yet, so this estimate assumes zero
-                income and expenses.
-              </p>
-            ) : null}
             <Link
               href="/itsa/quarter"
               className="inline-block text-base font-medium text-accent underline hover:text-accent-deep"

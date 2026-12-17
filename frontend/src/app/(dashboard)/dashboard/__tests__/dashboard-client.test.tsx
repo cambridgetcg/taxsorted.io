@@ -39,6 +39,15 @@ describe("dashboard client", () => {
     expect(screen.queryByText(/loading your quarter/i)).toBeNull();
   });
 
+  it("never shows a bill figure it cannot stand behind: the estimate waits for other income", async () => {
+    // The dashboard cannot ask about a salary or pension, so it must not show a total that
+    // silently assumes there is none (it once showed £0.00 here for an empty set of books).
+    render(<DashboardClient today="2026-12-17" store={createRecordsStore(new Map())} />);
+    expect(await screen.findByText("Not worked out yet")).toBeInTheDocument();
+    expect(screen.getByText(/depends on any other taxable income/i)).toBeInTheDocument();
+    expect(screen.queryByText("£0.00")).toBeNull();
+  });
+
   it("pauses totals and estimates rather than combining two separate trades", async () => {
     const confirmed = (id: string, name: string): LocalLedger => ({
       id,

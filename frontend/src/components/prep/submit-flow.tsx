@@ -647,9 +647,9 @@ function CalcPanel({
         propertyIncome: figures.propertyIncome,
         propertyExpenses: figures.propertyExpenses,
         residentialFinanceCosts: figures.residentialFinanceCosts,
-        // These records only: HMRC may also hold a salary or pension we cannot see,
-        // and the copy beside the figure says so.
-        otherNonSavingsIncome: 0,
+        // Unknown here: the estimate card asks for other taxable income and nothing passes
+        // its answer to this panel yet. Unknown is never zero, so our side stays open.
+        otherNonSavingsIncome: null,
       }),
     [taxYear, figures]
   );
@@ -704,13 +704,18 @@ function CalcPanel({
               <p className="text-xl font-bold text-ink">
                 {ourEstimate.totalLiability === null ? "Not worked out" : gbp(ourEstimate.totalLiability)}
               </p>
-              <p className="text-xs text-ink-soft">From these records only</p>
+              {ourEstimate.totalLiability === null ? (
+                <p className="text-xs text-ink-soft">
+                  Needs your other taxable income, such as a salary or pension. The estimate card
+                  asks for it.
+                </p>
+              ) : null}
             </div>
           </div>
           {diverges ? (
             <p className="text-sm text-ink-soft">
               HMRC&apos;s number wins — ours is an estimate; differences usually mean records we
-              can&apos;t see, or other income HMRC holds, such as a salary or pension.
+              can&apos;t see.
             </p>
           ) : null}
           {calcState.taxableIncomePounds !== null ? (

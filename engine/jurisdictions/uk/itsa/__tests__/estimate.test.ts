@@ -119,6 +119,10 @@ describe('other income not known yet: unknown is never zero', () => {
     expect(withSalary.totalLiability! - 548600).toBe(639180)
   })
 
+  it.each([-1, 10.5, Number.NaN, Number.POSITIVE_INFINITY])('rejects other income of %s pence instead of guessing', (bad) => {
+    expect(() => estimateLiability({ ...soleTrader, otherNonSavingsIncome: bad })).toThrow(RangeError)
+  })
+
   it('treats a caller that leaves the field out as unknown, never as zero', () => {
     const untyped = { ...soleTrader } as unknown as Parameters<typeof estimateLiability>[0]
     const e = estimateLiability(untyped)

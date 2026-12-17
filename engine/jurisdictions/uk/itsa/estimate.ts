@@ -74,6 +74,8 @@ export function estimateLiability(input: EstimateInput): Estimate {
   let incomeTaxPart: null | { totalIncome: Pence; personalAllowance: Pence; incomeTax: Pence } = null
   if (input.otherNonSavingsIncome == null) {
     missing.push('otherNonSavingsIncome')
+  } else if (!Number.isSafeInteger(input.otherNonSavingsIncome) || input.otherNonSavingsIncome < 0) {
+    throw new RangeError('otherNonSavingsIncome must be a non-negative whole number of pence, or null when unknown')
   } else {
     // --- Step 2: total income / ANI. M1 has no pension or Gift Aid inputs, so ANI == total income. ---
     const totalIncome = input.tradingProfit + propertyProfit + input.otherNonSavingsIncome
