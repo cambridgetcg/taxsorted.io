@@ -28,7 +28,7 @@ describe('2026-27 liability estimate (rUK)', () => {
   })
   it('landlord S24: £18,000 rents, £3,000 expenses, £5,000 residential finance → credit £1,000, no carry-forward', () => {
     const e = estimateLiability({ taxYear: '2026-27', tradingProfit: 0, propertyIncome: 1800000, propertyExpenses: 300000, residentialFinanceCosts: 500000, otherNonSavingsIncome: 3000000 })
-    expect(e.s24Credit).toBe(100000)      // 20% × min(5000, 15000, ANI)
+    expect(e.s24Credit).toBe(100000)      // 20% × min(5000, 15000, adjusted total income 32,430)
     expect(e.s24CarriedForward).toBe(0)
     expect(e.class4).toBe(0)              // property is not trading profit
   })
@@ -41,18 +41,33 @@ describe('2026-27 liability estimate (rUK)', () => {
   it('S24 credit is capped by income tax alone, never by NIC (statutory invariant)', () => {
     const e = estimateLiability({ taxYear: '2026-27', tradingProfit: 0, propertyIncome: 200000, propertyExpenses: 0, residentialFinanceCosts: 5000000, otherNonSavingsIncome: 0 })
     expect(e.s24Credit).toBeLessThanOrEqual(e.incomeTax)
-    // carry-forward is the pre-cap lowest-of-three remainder, unaffected by the income-tax cap
-    expect(e.s24CarriedForward).toBe(5000000 - 200000)
+    // £2,000 of income sits inside the Personal Allowance, so adjusted total income is nil:
+    // nothing is relieved this year and every pound of finance costs carries forward.
+    expect(e.s24Credit).toBe(0)
+    expect(e.s24CarriedForward).toBe(5000000)
     expect(e.lines.some(l => /carried forward/i.test(l.label))).toBe(true)
+  })
+  it('S24 uses adjusted TOTAL income (above the Personal Allowance), not adjusted net income', () => {
+    // £15,000 rents, £10,000 mortgage interest, no other income. Adjusted total income is
+    // £15,000 − £12,570 = £2,430, the lowest of the three amounts: reduction 20% × £2,430 = £486,
+    // and the other £7,570 of finance costs carries forward. Using ANI (£15,000) instead
+    // relieved £10,000 on paper and carried nothing forward.
+    const e = estimateLiability({ taxYear: '2026-27', tradingProfit: 0, propertyIncome: 1500000, propertyExpenses: 0, residentialFinanceCosts: 1000000 })
+    expect(e.incomeTax).toBe(48600)
+    expect(e.s24Credit).toBe(48600)
+    expect(e.s24CarriedForward).toBe(757000)
+    expect(e.totalLiability).toBe(0)
   })
   it('sub-SPT profits: Class 2 voluntary flagged, not charged', () => {
     const e = estimateLiability({ taxYear: '2026-27', tradingProfit: 600000, propertyIncome: 0, propertyExpenses: 0, residentialFinanceCosts: 0 })
     expect(e.class2).toBe(0)
     expect(e.lines.map(l => l.label).join(' ')).toMatch(/voluntary/i)
   })
-  it('POA: prior bill £3,000 → two × £1,500 on 31 Jan and 31 Jul', () => {
+  it('POA: prior bill £3,000 → two × £1,500 towards 2026-27, on 31 Jan 2027 and 31 Jul 2027', () => {
+    // gov.uk's worked example: last year's £3,000 bill → £1,500 due 31 January inside this
+    // tax year and £1,500 due 31 July after it ends — not a year later.
     const e = estimateLiability({ taxYear: '2026-27', tradingProfit: 6000000, propertyIncome: 0, propertyExpenses: 0, residentialFinanceCosts: 0, priorYearSaBill: 300000 })
-    expect(e.paymentsOnAccount).toEqual({ each: 150000, dates: ['2028-01-31', '2028-07-31'] })
+    expect(e.paymentsOnAccount).toEqual({ each: 150000, dates: ['2027-01-31', '2027-07-31'] })
   })
   it('POA: prior bill £900 → none (under £1,000)', () => {
     const e = estimateLiability({ taxYear: '2026-27', tradingProfit: 6000000, propertyIncome: 0, propertyExpenses: 0, residentialFinanceCosts: 0, priorYearSaBill: 90000 })
