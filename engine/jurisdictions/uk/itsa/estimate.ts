@@ -16,6 +16,8 @@
 import type { Pence, TaxYear } from './types'
 import { configFor } from './config'
 import { computeRestOfUkNonSavingsIncomeTaxPence } from '../personal/threshold-engine'
+import { residentialFinanceCostReduction } from './residential-finance-costs'
+import { paymentsOnAccountFromPreviousBill } from './payments-on-account'
 
 export interface EstimateInput {
   taxYear: TaxYear
@@ -109,11 +111,21 @@ export function estimateLiability(input: EstimateInput): Estimate {
   }
 
   // --- Step 6: Section 24 residential finance cost credit ---
-  const s24Base = Math.min(input.residentialFinanceCosts, propertyProfit, ani)
-  const s24CreditRaw = round(config.s24CreditRate.value * s24Base)
-  // Carry-forward is the pre-cap lowest-of-three remainder — computed here, before the
-  // income-tax cap below, and untouched by it (see config.ts s24CreditRate.source).
-  const s24CarriedForward = input.residentialFinanceCosts - s24Base
+  // The third amount is adjusted TOTAL income: non-savings, non-dividend income above the
+  // Personal Allowance (after losses and reliefs). M1 has only non-savings income and no loss
+  // or relief inputs, so it is total income less the allowance actually given — not ANI.
+  const adjustedTotalIncome = Math.max(0, totalIncome - personalAllowance)
+  const s24 = residentialFinanceCostReduction({
+    financeCosts: input.residentialFinanceCosts,
+    propertyProfits: propertyProfit,
+    adjustedTotalIncome,
+    rate: config.s24CreditRate.value,
+  })
+  const s24Base = s24.relievableAmount
+  const s24CreditRaw = s24.reduction
+  // Carry-forward is the lowest-of-three remainder — computed before the income-tax cap
+  // below, and untouched by it (see residential-finance-costs.ts).
+  const s24CarriedForward = s24.carriedForward
 
   // --- liability before the S24 cap ---
   const liabilityBeforeS24 = incomeTax + class4 + class2
@@ -124,7 +136,7 @@ export function estimateLiability(input: EstimateInput): Estimate {
   const s24Credit = Math.min(s24CreditRaw, incomeTax)
 
   if (s24Base > 0) {
-    lines.push({ label: `Section 24 finance cost credit: ${config.s24CreditRate.value * 100}% × min(finance costs, property profit, ANI)`, amount: s24Credit, cite: config.s24CreditRate.source })
+    lines.push({ label: `Section 24 finance cost credit: ${config.s24CreditRate.value * 100}% × min(finance costs, property profit, adjusted total income)`, amount: s24Credit, cite: config.s24CreditRate.source })
   }
   if (s24CarriedForward > 0) {
     lines.push({ label: `Section 24 finance costs carried forward to next year: £${(s24CarriedForward / 100).toFixed(2)}`, amount: s24CarriedForward, cite: config.s24CreditRate.source })
@@ -133,20 +145,17 @@ export function estimateLiability(input: EstimateInput): Estimate {
   const totalLiability = Math.max(0, liabilityBeforeS24 - s24Credit)
 
   // --- Step 7: payments on account ---
+  // Last year's bill sets the two payments towards THIS tax year: 31 January inside it and
+  // 31 July after it ('2026-27' -> 2027-01-31 and 2027-07-31). See payments-on-account.ts.
   const poaThreshold = config.poaThreshold.value
   let paymentsOnAccount: Estimate['paymentsOnAccount'] = null
   const priorYearSaBill = input.priorYearSaBill ?? 0
-  if (priorYearSaBill >= poaThreshold) {
-    const each = round(priorYearSaBill / 2)
-    // Derive from the START year (no century hardcode): 'YYYY-YY' -> startYear = first 4 chars,
-    // taxYearEndYear = startYear + 1. POA dates fall in the calendar year AFTER the tax year ends.
-    const startYear = Number(input.taxYear.slice(0, 4))
-    const taxYearEndYear = startYear + 1 // '2026-27' -> startYear 2026 -> taxYearEndYear 2027
-    const dates: [string, string] = [`${taxYearEndYear + 1}-01-31`, `${taxYearEndYear + 1}-07-31`]
-    paymentsOnAccount = { each, dates }
+  const poa = paymentsOnAccountFromPreviousBill(input.taxYear, priorYearSaBill, poaThreshold)
+  if (poa) {
+    paymentsOnAccount = poa
     lines.push({
       label: 'Payments on account forecast assumes no income is taxed at source (the 80% at-source test is not evaluated — M1 input has no at-source data)',
-      amount: each,
+      amount: poa.each,
       cite: config.poaAtSourceFraction.source,
     })
   } else if (priorYearSaBill > 0) {
