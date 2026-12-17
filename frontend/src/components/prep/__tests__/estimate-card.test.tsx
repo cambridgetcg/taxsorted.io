@@ -39,6 +39,8 @@ describe("EstimateCard: other taxable income", () => {
     // £60,000 together: £11,432 Income Tax + £445.80 Class 4. The salary alone bears £5,486.
     expect(screen.getByText("£11,877.80")).toBeInTheDocument();
     expect(screen.getByText(/before taking off any tax already paid through PAYE/i)).toBeInTheDocument();
+    // Only self-employed (Class 4) National Insurance is in the figure, never a salary's Class 1.
+    expect(screen.getByText(/National Insurance on\s+your self-employed profits/i)).toBeInTheDocument();
     expect(screen.getByText(/records add £6,391\.80 of this/i)).toBeInTheDocument();
   });
 

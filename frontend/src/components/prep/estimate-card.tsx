@@ -138,9 +138,9 @@ export function EstimateCard({ records, taxYear, election }: EstimateCardProps) 
             {recordsAdd !== null ? (
               <>
                 <p className="text-sm text-ink-soft">
-                  This is the Income Tax and National Insurance on all your income together, before
-                  taking off any tax already paid through PAYE. Your Self Assessment bill will be
-                  lower by that amount.
+                  This is the Income Tax on all your income together, plus National Insurance on
+                  your self-employed profits, before taking off any tax already paid through PAYE.
+                  Your Self Assessment bill will be lower by that amount.
                 </p>
                 <p className="text-sm font-medium text-ink">
                   Your business and property records add {gbp(recordsAdd)} of this.
